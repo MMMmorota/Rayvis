@@ -1,0 +1,102 @@
+/* =========================================================
+   matte.css — 高級イヤホン風「艶消し(マット)」共通スタイル
+   ---------------------------------------------------------
+   方針:
+     ・色(hue)は上書きしない。各ボタンの意味色(削除=赤/保存=緑など)は保つ。
+     ・「光沢」ではなく「艶消しの立体感」だけを足す:
+        - 上端のごく薄い受け光 (inset highlight)
+        - 周囲の柔らかい拡散シャドウ (鋭いハイライトを作らない)
+        - hover = そっと持ち上がる (発光させない)
+        - active = 物理ボタンのように沈む (inset 影)
+     ・入力欄は「彫り込まれた艶消しトレイ」に統一 (これは見た目を揃えるため
+       背景/枠を !important で上書き)。
+   使い方:
+     対象コンテナ(モーダル等)に class="matte-ui" を付与。
+     <link rel="stylesheet" href="./matte.css"> を各ページ <head> に追加。
+   ========================================================= */
+
+/* --- ボタン: 色は変えず、艶消しの陰影と押下感だけ付与 --- */
+/* 閉じる×/ドラッグハンドル/ステッパー等の装飾ボタンは除外 */
+.matte-ui button:not(.cw2-sp-node):not(.acc-drag-handle):not(.acc-delete-btn):not(.ext-link-del):not(.create-panel-toggle):not(.edit-panel-toggle) {
+    box-shadow:
+        inset 0 1px 0 rgba(255,255,255,.06),
+        inset 0 -1px 0 rgba(0,0,0,.3),
+        0 1px 2px rgba(0,0,0,.35),
+        0 2px 6px rgba(0,0,0,.22);
+    transition: transform .12s ease, box-shadow .18s ease, filter .15s ease;
+}
+.matte-ui button:not(.cw2-sp-node):not(.acc-drag-handle):not(.acc-delete-btn):not(.ext-link-del):not(.create-panel-toggle):not(.edit-panel-toggle):hover {
+    transform: translateY(-1px);
+    filter: brightness(1.08);
+    box-shadow:
+        inset 0 1px 0 rgba(255,255,255,.08),
+        0 2px 4px rgba(0,0,0,.4),
+        0 5px 14px rgba(0,0,0,.3);
+}
+.matte-ui button:not(.cw2-sp-node):not(.acc-drag-handle):not(.acc-delete-btn):not(.ext-link-del):not(.create-panel-toggle):not(.edit-panel-toggle):active {
+    transform: translateY(1px);
+    filter: brightness(.95);
+    box-shadow:
+        inset 0 2px 5px rgba(0,0,0,.45),
+        inset 0 -1px 0 rgba(255,255,255,.02);
+}
+
+/* --- 入力欄: 奥まった艶消しトレイ (見た目統一のため上書き) --- */
+.matte-ui input[type="text"],
+.matte-ui input[type="number"],
+.matte-ui input[type="datetime-local"],
+.matte-ui input[type="url"],
+.matte-ui input[type="search"],
+.matte-ui select,
+.matte-ui textarea {
+    background: #1a1a1f !important;
+    border: 1px solid #2f2f37 !important;
+    border-radius: 9px !important;
+    color: #e8e8ee !important;
+    box-shadow: inset 0 1px 3px rgba(0,0,0,.4) !important;
+    transition: border-color .18s ease, box-shadow .18s ease, background .18s ease !important;
+}
+.matte-ui input[type="text"]:focus,
+.matte-ui input[type="number"]:focus,
+.matte-ui input[type="datetime-local"]:focus,
+.matte-ui input[type="url"]:focus,
+.matte-ui input[type="search"]:focus,
+.matte-ui select:focus,
+.matte-ui textarea:focus {
+    border-color: #5a4d7a !important;            /* 艶消し紫の縁 (派手に光らせない) */
+    box-shadow:
+        inset 0 1px 3px rgba(0,0,0,.45),
+        0 0 0 3px rgba(90,77,122,.25) !important; /* 柔らかい艶消しリング */
+    background: #1c1c22 !important;
+    outline: none;
+}
+.matte-ui input::placeholder,
+.matte-ui textarea::placeholder { color: #5c5c66; }
+
+/* --- ファイル選択: ネイティブボタンを艶消しグラファイトに --- */
+.matte-ui input[type="file"] { font-size: 12px; color: #9aa; }
+.matte-ui input[type="file"]::file-selector-button {
+    background: #26262b;
+    border: 1px solid #34343b;
+    color: #c4c4cc;
+    border-radius: 9px;
+    padding: 9px 18px;
+    margin-right: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow:
+        inset 0 1px 0 rgba(255,255,255,.045),
+        inset 0 -1px 0 rgba(0,0,0,.35),
+        0 1px 2px rgba(0,0,0,.4),
+        0 2px 6px rgba(0,0,0,.28);
+    transition: background .18s ease, border-color .18s ease, color .18s ease, transform .12s ease, box-shadow .18s ease;
+}
+.matte-ui input[type="file"]::file-selector-button:hover {
+    background: #303036; border-color: #45454e; color: #fff;
+    transform: translateY(-1px);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 2px 4px rgba(0,0,0,.45), 0 5px 14px rgba(0,0,0,.35);
+}
+.matte-ui input[type="file"]::file-selector-button:active {
+    transform: translateY(1px); background: #222227;
+    box-shadow: inset 0 2px 5px rgba(0,0,0,.5);
+}

@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>RAYVIS Viewer</title>
+    <link rel="icon" type="image/png" href="./rayvis_logo_icon.png">
+    <link rel="stylesheet" href="viewer.css?v=2402">
+    <script src="https://embed.twitch.tv/embed/v1.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+</head>
+<body>
+
+    <div id="static-bg">
+        <div id="bg-iframe-wrapper" class="bg-iframe" style="display:none;">
+            <div id="bg-iframe"></div>
+        </div>
+        
+        <video id="bg-video" autoplay muted playsinline style="display:none;"></video>
+        
+        <div id="bg-image-blur"></div>
+        <div id="bg-image"></div>
+        
+        <div id="bg-overlay"></div>
+    </div>
+    
+    <div id="sponsor-ticker-bar">
+        <div id="sponsor-track" class="ticker-track">
+            </div>
+    </div>
+    <div id="player-wrapper">
+        <div id="video-area">
+            <div class="player-control-bar">
+                <div class="bar-left">
+                    <span class="bar-title">📺 PLAYER</span>
+                </div>
+                <div class="bar-right">
+                    <button class="bar-btn" onclick="togglePipMode()" title="小窓モード">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><polyline points="9 3 9 9 3 9"></polyline></svg>
+                    </button>
+                    
+                    <button class="bar-btn theater-exit-btn" onclick="toggleTheaterMode(false)" title="通常表示へ戻る">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"></path></svg>
+                    </button>
+    
+                    <button class="bar-btn btn-close" onclick="closePlayer()" title="プレイヤーを閉じる">
+                        ✖
+                    </button>
+                </div>
+            </div>
+
+            <div id="twitch-embed"></div>
+        </div>
+        
+        <div id="chat-area">
+            <iframe id="twitch-chat-embed" src="about:blank"></iframe>
+        </div>
+    </div>
+
+    <div class="info-bar">
+        <div class="mode-tabs">
+            <button id="tab-tourney" class="mode-btn active" onclick="setMode('tourney')">
+                <img src="./rayvis_logo.png" alt="Game Logo" class="header-game-logo">
+            </button>
+            
+            <button id="tab-br" class="mode-btn" onclick="setMode('br')" style="display: none;">🔫 バトロワ</button>
+        </div>
+        <div class="controls-area">
+            
+            
+            <span class="status-text" id="now-playing"></span> 
+
+            <button class="ctrl-btn" onclick="toggleObsMode()" title="配信ソフト用 (グリーンバック / 透過)">🎥 OBSモード</button>
+
+            <button class="ctrl-btn" id="btn-view-mode-toggle" onclick="toggleViewMode()">📄 リスト表示</button>
+
+            <button class="ctrl-btn" onclick="window.downloadResultImage()" style="border-color:#00e676; color:#00e676; font-weight:bold; background:rgba(0,230,118,0.1);">
+                📷 記念画像を保存
+            </button>
+
+            <button class="ctrl-btn" id="btn-standings-toggle" onclick="toggleStandingsModal()" style="display:none;">
+            📊 順位表
+            </button>
+
+            <button class="ctrl-btn" id="btn-spoiler-toggle" onclick="toggleGlobalSpoiler()" title="クリックで全試合の結果を表示します">
+                👁️ 戦績を一斉公開
+            </button>
+            <button class="ctrl-btn player-only-control" id="btn-chat-toggle" onclick="toggleChat()">💬 チャット</button>
+            <button class="ctrl-btn player-only-control" onclick="toggleTheaterMode()">■ シアターモード</button>
+        </div>
+    </div>
+    <div class="nav-wrapper">
+       <div class="sub-nav" id="sub-nav"></div>
+        
+        <button id="schedule-toggle-btn" onclick="toggleScheduleModal()">
+            <div class="css-clock">
+                <div class="clock-hand hand-hour"></div>
+                <div class="clock-hand hand-min"></div>
+            </div>
+        </button>
+    </div>
+
+    <div id="global-announcement-banner" title="クリックで閉じる" style="display:none; background:linear-gradient(135deg, #e91916, #ff0055); color:#fff; text-align:center; padding:10px 36px 10px 20px; font-weight:bold; font-size:14px; z-index:100; position:relative; box-shadow:0 4px 10px rgba(233,25,22,0.4); text-shadow:0 1px 2px rgba(0,0,0,0.5); cursor:pointer; user-select:none; transition: opacity .2s ease, transform .2s ease;">
+        <span style="margin-right:8px; animation: flash 2s infinite;">📢 運営からのお知らせ：</span>
+        <span id="global-announcement-text"></span>
+        <span aria-hidden="true" style="position:absolute; right:12px; top:50%; transform:translateY(-50%); width:22px; height:22px; border-radius:50%; background:rgba(255,255,255,.15); display:inline-flex; align-items:center; justify-content:center; font-size:14px; line-height:1;">×</span>
+    </div>
+
+    <div id="bracket-menu-wrapper" style="position:relative; z-index:50;">
+        <button id="menu-toggle-btn" onclick="document.getElementById('bracket-menu-content').classList.toggle('open'); this.classList.toggle('open');">
+            ▼ 表示切り替え (WINNERS / LOSERS / GRAND FINAL)
+        </button>
+        <div id="bracket-menu-content">
+            <div class="bracket-tabs">
+                <button id="v-tab-winners" class="bracket-tab-btn active" onclick="switchViewerTab('WINNERS')">WINNERS</button>
+                <button id="v-tab-losers" class="bracket-tab-btn" onclick="switchViewerTab('LOSERS')">LOSERS</button>
+                <button id="v-tab-final" class="bracket-tab-btn" onclick="switchViewerTab('FINAL')">GRAND FINAL</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="main-content">
+        <div id="viewer-schedule-modal">
+            <div class="sched-modal-header">
+                <h3>📅 タイムスケジュール</h3>
+                <button class="close-sched-btn" onclick="toggleScheduleModal()">×</button>
+            </div>
+            <div id="viewer-schedule-list" class="sched-list-body">
+            </div>
+        </div>
+
+        <div id="view-tourney" class="view-section active">
+            <div id="bracket-container" class="bracket-container"></div>
+        </div>
+        <div id="view-br" class="view-section">
+            <div id="br-grid" class="br-grid"></div>
+        </div>
+    </div>
+
+    <script type="module" src="./js/viewer.js?v=2402"></script>
+
+    <button id="help-trigger-btn" onclick="toggleHelpModal()" title="操作ヘルプ">?</button>
+
+    <div id="help-modal" onclick="toggleHelpModal()">
+        <div class="help-content" onclick="event.stopPropagation()">
+            <div class="help-header">
+                <h3>🎮 操作ガイド</h3>
+                <button class="close-help" onclick="toggleHelpModal()">×</button>
+            </div>
+            
+            <div class="help-section is-desktop">
+                <h4>⌨️ キーボードショートカット</h4>
+                <ul>
+                    <li><span class="key">Tab</span> <span class="desc">次のブラケットへ移動</span></li>
+                    <li><span class="key">Shift</span>+<span class="key">Tab</span> <span class="desc">前のブラケットへ移動</span></li>
+                    <li><span class="key">Esc</span> <span class="desc">閉じる / OBSモード解除</span></li>
+                </ul>
+                <div class="help-note">※ Ctrl + ホイール でズーム調整可能</div>
+            </div>
+
+            <div class="help-section is-mobile">
+                <h4>👆 タッチジェスチャー</h4>
+                <ul>
+                    <li><span class="gesture">ダブルタップ</span> <span class="desc">OBSモード解除</span></li>
+                    <li><span class="gesture">ピンチ操作</span> <span class="desc">拡大・縮小</span></li>
+                    <li><span class="gesture">スワイプ</span> <span class="desc">画面スクロール</span></li>
+                    <li><span class="gesture">バッジタップ</span> <span class="desc">詳細(Map等)を表示</span></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+
+
+   
+
+
+    <div id="viewer-standings-modal" onclick="toggleStandingsModal()">
+        <div class="standings-content" onclick="event.stopPropagation()">
+            <div class="standings-header">
+                <h3>📊 Standings (Round <span id="std-round-val">-</span>)</h3>
+                <button class="close-std-btn" onclick="toggleStandingsModal()">×</button>
+            </div>
+            <div class="standings-body">
+                <table class="std-table">
+                    <thead>
+                        <tr>
+                            <th width="40">#</th>
+                            <th>Player</th>
+                            <th width="60">Win</th>
+                            <th width="60">OMW%</th>
+                        </tr>
+                    </thead>
+                    <tbody id="viewer-standings-list">
+                        </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

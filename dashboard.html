@@ -1,0 +1,2081 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ダッシュボード - Rayvis</title>
+    <link rel="icon" type="image/png" href="./rayvis_logo_icon.png">
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800&family=Noto+Sans+JP:wght@400;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./matte.css">
+    <!-- 共有テーマ (背景色など) — index の設定がここにも反映される -->
+    <script type="module" src="./js/theme.js"></script>
+    <style>
+        body { margin: 0; padding: 0; background: var(--rv-bg, #0e0e10); color: #fff; font-family: 'Noto Sans JP', sans-serif; }
+        header { padding: 15px 40px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #333; background: #16161a; position: sticky; top: 0; z-index: 100; }
+        
+        .logo { display: flex; align-items: center; gap: 8px; cursor: pointer; text-decoration: none; }
+        .logo-icon { font-size: 20px; }
+        .logo-text { font-family: 'Montserrat', sans-serif; font-weight: 800; font-size: 22px; letter-spacing: -1px; }
+        .logo-text .ray { color: #ffffff; }
+        .logo-text .vis { color: #00e676; }
+
+        .btn-logout { background: transparent; border: 1px solid #555; color: #aaa; padding: 6px 14px; border-radius: 4px; cursor: pointer; font-size: 12px; transition: 0.2s; }
+        .btn-logout:hover { border-color: #e91916; color: #e91916; }
+
+        .container { max-width: 1000px; margin: 40px auto; padding: 0 20px; }
+        .dashboard-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; padding-bottom: 15px; border-bottom: 1px solid #333; }
+        .dashboard-header h1 { margin: 0; font-size: 24px; display: flex; align-items: center; gap: 10px; }
+        
+        .btn-primary { background: #9147ff; color: #fff; border: none; padding: 10px 20px; font-size: 14px; font-weight: bold; border-radius: 6px; cursor: pointer; transition: 0.2s; }
+        .btn-primary:hover { background: #a259ff; transform: translateY(-2px); box-shadow: 0 4px 12px rgba(145, 71, 255, 0.4); }
+        .btn-primary:disabled { background: #555; cursor: not-allowed; transform: none; box-shadow: none; }
+
+        .tourney-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+        
+        .tourney-card { background: #1c1c22; border: 1px solid #333; border-radius: 8px; overflow: hidden; transition: 0.2s; display: flex; flex-direction: column; }
+        .tourney-card:hover { border-color: #5c6bc0; transform: translateY(-3px); box-shadow: 0 6px 15px rgba(0,0,0,0.5); }
+        
+        .tc-thumb { width: 100%; height: 140px; background: #111; object-fit: cover; border-bottom: 1px solid #333; }
+        .tc-content { padding: 20px; display: flex; flex-direction: column; flex: 1; }
+
+        .tc-title { font-size: 18px; font-weight: bold; margin: 0 0 10px 0; color: #fff; word-break: break-all; }
+        .tc-meta { font-size: 12px; color: #888; margin-bottom: 15px; display: flex; gap: 10px; }
+        .tc-badge { padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: bold; }
+        .tc-badge.public { background: rgba(0, 230, 118, 0.1); color: #00e676; border: 1px solid #00e676; }
+        .tc-badge.private { background: rgba(255, 255, 255, 0.1); color: #ccc; border: 1px solid #555; }
+        
+        .tc-actions { margin-top: auto; display: flex; gap: 10px; border-top: 1px dashed #333; padding-top: 15px; }
+        .btn-action { flex: 1; padding: 8px 0; text-align: center; border-radius: 4px; font-size: 12px; font-weight: bold; cursor: pointer; border: none; transition: 0.2s; text-decoration: none; display: block; }
+        .btn-admin { background: #5c6bc0; color: #fff; }
+        .btn-admin:hover { background: #3f51b5; }
+        .btn-viewer { background: #2a2a2d; color: #ccc; border: 1px solid #444; }
+        .btn-viewer:hover { background: #333; color: #fff; }
+
+        /* モーダル */
+        .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.8); z-index: 1000; align-items: center; justify-content: center; }
+        .modal-overlay.open { display: flex; }
+        .modal-content { background: #1c1c22; border: 1px solid #444; border-radius: 8px; width: 550px; max-width: 90%; padding: 25px; max-height: 90vh; overflow-y: auto; }
+        .form-group { margin-bottom: 20px; }
+        .form-group label { display: block; font-size: 12px; color: #aaa; margin-bottom: 8px; font-weight: bold; }
+        .form-group input[type="text"], .form-group textarea, .form-group select { width: 100%; padding: 10px; background: #0e0e10; border: 1px solid #444; color: #fff; border-radius: 4px; box-sizing: border-box; }
+        .form-group textarea { height: 100px; resize: vertical; }
+        .form-group input[type="file"] { background: #111; padding: 8px; font-size: 12px; }
+
+        /* 2カラム作成モーダル */
+        #create-modal-inner { display: flex; width: 96vw; max-width: 1400px; height: 90vh; background: #1c1c22; border: 1px solid #444; border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,0.8); overflow: hidden; position: relative; padding: 0; max-height: none; }
+        #create-left-panel { width: 500px; min-width: 500px; padding: 25px; overflow-y: auto; overflow-x: hidden; border-right: 1px solid #2e2e35; flex-shrink: 0; transition: width 0.25s ease, min-width 0.25s ease, padding 0.25s ease, border-right-width 0.25s ease; }
+        #create-left-panel * { max-width: 100%; box-sizing: border-box; }
+        #create-left-panel input, #create-left-panel select, #create-left-panel textarea { min-width: 0; }
+        @media (max-width: 900px) {
+            #create-modal-inner { width: 98vw; height: 95vh; }
+            #create-left-panel { width: 100%; min-width: 0; }
+            .create-panel-toggle { left: 100% !important; transform: translateX(-100%); }
+            .create-panel-toggle.collapsed { left: 0 !important; transform: none; }
+        }
+        #create-left-panel.collapsed { width: 0; min-width: 0; padding: 0; border-right-width: 0; }
+        #create-right-panel { flex: 1; overflow-y: auto; background: #0e0e10; display: flex; flex-direction: column; }
+        #create-right-panel-header { position: sticky; top: 0; background: #0e0e10; border-bottom: 1px solid #1f1f27; padding: 10px 24px; z-index: 2; display: flex; align-items: center; justify-content: space-between; }
+        #create-right-panel-body { padding: 0 40px 60px 40px; }
+        .preview-label { font-size: 11px; color: #666; font-weight: bold; letter-spacing: 0.05em; }
+        .preview-badge { display: inline-block; background: #00e67622; border: 1px solid #00e676; color: #00e676; font-size: 10px; padding: 1px 7px; border-radius: 10px; margin-left: 8px; }
+        .create-panel-toggle {
+            position: absolute; top: 14px; left: 500px; z-index: 30;
+            width: 22px; height: 60px; background: #2a2a2f; border: 1px solid #444; border-left: none;
+            border-radius: 0 6px 6px 0; color: #888; cursor: pointer; font-size: 12px; line-height: 1;
+            display: flex; align-items: center; justify-content: center;
+            transition: left 0.25s ease, background 0.15s, color 0.15s;
+        }
+        .create-panel-toggle:hover { background: #3a3a40; color: #fff; }
+        .create-panel-toggle.collapsed { left: 0; }
+
+        /* プレビューエリア（detail.htmlと同様のスタイル） */
+        .preview-hero { width: 100%; height: 180px; background: #111; object-fit: cover; border-radius: 4px; margin: 20px 0 10px 0; display: block; }
+        .preview-title { font-size: 24px; font-weight: 900; margin: 10px 0 5px 0; word-break: break-all; }
+        .preview-desc-box { background: #1c1c22; border: 1px solid #333; border-radius: 8px; padding: 20px; margin: 20px 0; line-height: 1.7; font-size: 14px; color: #ddd; white-space: pre-wrap; min-height: 40px; }
+        .accordion-section { margin-bottom: 12px; border-radius: 4px; overflow: hidden; border: 1px solid #333; }
+        .accordion-section details { background: #1c1c22; }
+        .accordion-section summary { background: #fff; color: #000; padding: 14px 18px; font-size: 15px; font-weight: 900; cursor: pointer; list-style: none; display: flex; align-items: center; }
+        .accordion-section summary::-webkit-details-marker { display: none; }
+        .accordion-section summary::before { content: '＋'; display: inline-block; width: 18px; font-size: 18px; font-weight: bold; margin-right: 8px; color: #9147ff; }
+        .accordion-section details[open] summary::before { content: '－'; }
+        .accordion-content { padding: 18px; background: #1c1c22; color: #ccc; font-size: 13px; line-height: 1.6; border-top: 1px solid #333; }
+
+        /* タブ挿入ゾーン */
+        .tab-gap-zone {
+            height: 10px; position: relative; display: flex; align-items: center;
+            justify-content: center; transition: height 0.18s ease; cursor: default;
+        }
+        .tab-gap-zone:hover { height: 38px; }
+        .tab-gap-zone::before {
+            content: ''; position: absolute; left: 5%; right: 5%; top: 50%;
+            height: 2px; background: transparent; border-radius: 1px;
+            transition: background 0.18s; transform: translateY(-50%); pointer-events: none;
+        }
+        .tab-gap-zone:hover::before { background: #9147ff55; }
+        .tab-gap-btn {
+            opacity: 0; transform: scale(0.85) translateY(3px);
+            transition: opacity 0.15s, transform 0.15s;
+            background: #1a1020; border: 1px dashed #9147ff; color: #bf94ff;
+            font-size: 11px; font-weight: bold; padding: 3px 14px; border-radius: 12px;
+            cursor: pointer; white-space: nowrap; pointer-events: none;
+        }
+        .tab-gap-zone:hover .tab-gap-btn { opacity: 1; transform: scale(1) translateY(0); pointer-events: auto; }
+
+        /* リッチテキスト共通スタイル */
+        .text-l { font-size: 1.6em; font-weight: 900; color: #fff; }
+        .text-m { font-size: 1.2em; font-weight: bold; color: #eee; }
+        .text-s { font-size: 0.85em; color: #aaa; }
+        .rt-img { max-width: 100%; border-radius: 8px; margin: 10px 0; display: block; }
+
+        .rt-editor {
+            width: 100%; min-height: 80px; padding: 10px; background: #000;
+            border: 1px solid #444; color: #fff; border-radius: 4px;
+            box-sizing: border-box; line-height: 1.6; font-size: 14px;
+            outline: none; overflow-y: auto; resize: vertical;
+        }
+        .rt-editor:focus { border-color: #9147ff; }
+        .rt-editor[data-empty="true"]::before {
+            content: attr(data-placeholder); color: #555; pointer-events: none;
+        }
+        .rt-toolbar { display: flex; gap: 5px; margin-bottom: 5px; align-items: center; flex-wrap: wrap; }
+        .rt-mode-toggle {
+            margin-left: auto; background: #2a2a2d; border: 1px solid #555; color: #ccc;
+            border-radius: 3px; padding: 2px 10px; font-size: 11px; cursor: pointer;
+        }
+        .rt-mode-toggle.tag-mode { background: #1a1020; border-color: #9147ff; color: #bf94ff; }
+
+        /* タブ並び替え (ドラッグ&ドロップ) */
+        .acc-drag-handle {
+            position: absolute; top: 10px; right: 38px; background: none; border: none; color: #555;
+            cursor: grab; font-size: 16px; padding: 2px 6px; border-radius: 3px; user-select: none;
+        }
+        .acc-drag-handle:hover { color: #bf94ff; background: #2a2a2d; }
+        .accordion-edit-item.dragging { opacity: 0.4; }
+        .accordion-edit-item.drag-over-top { border-top: 3px solid #9147ff !important; }
+        .accordion-edit-item.drag-over-bottom { border-bottom: 3px solid #9147ff !important; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <a href="index.html" class="logo">
+            <span class="logo-icon">🏆</span>
+            <span class="logo-text"><span class="ray">Ray</span><span class="vis">vis</span></span>
+        </a>
+        <div style="display: flex; align-items: center; gap: 15px;">
+            <span id="header-user-name" style="font-size: 13px; color: #aaa;"></span>
+            <button id="btn-logout" class="btn-logout">ログアウト</button>
+        </div>
+    </header>
+
+    <div class="container">
+        <div class="dashboard-header">
+            <h1>ダッシュボード</h1>
+            <button class="btn-primary" onclick="window.openCreateModal()">＋ 新しい大会を作成</button>
+        </div>
+
+        <h2 style="font-size:18px; border-bottom:1px solid #333; padding-bottom:10px; margin-bottom:20px; color:#00e676;">🎮 エントリー中の大会</h2>
+        <div id="entry-grid" class="tourney-grid" style="margin-bottom:40px;">
+            <div style="color: #666; font-size: 14px;">読み込み中...</div>
+        </div>
+
+        <h2 style="font-size:18px; border-bottom:1px solid #333; padding-bottom:10px; margin-bottom:20px; color:#bf94ff;">👑 主催している大会</h2>
+        <div id="tourney-grid" class="tourney-grid">
+            <div style="color: #666; font-size: 14px;">読み込み中...</div>
+        </div>
+    </div>
+
+    <style>
+        /* === 作成ウィザード: Stripe風ステッパー (・ー・ー・) === */
+        .cw2-stepper { display:flex; align-items:center; margin:4px 0 18px; padding:0 2px; }
+        .cw2-sp-node { display:flex; flex-direction:column; align-items:center; gap:5px; flex:0 0 auto; cursor:pointer; outline:none; transition:transform .12s; }
+        .cw2-sp-node:hover { transform:translateY(-2px); }
+        .cw2-sp-node:hover .cw2-sp-dot { border-color:#bf94ff; }
+        .cw2-sp-node:hover .cw2-sp-label { color:#cfcfd6; }
+        .cw2-sp-node:focus-visible .cw2-sp-dot { box-shadow:0 0 0 3px rgba(145,71,255,.35); }
+        .cw2-sp-dot {
+            width:14px; height:14px; border-radius:50%;
+            background:#2a2a30; border:2px solid #3a3a42;
+            display:flex; align-items:center; justify-content:center;
+            font-size:8px; color:#fff; transition:all .2s; flex:0 0 auto;
+        }
+        .cw2-sp-dot.done { background:#00e676; border-color:#00e676; color:#04210f; }
+        .cw2-sp-dot.active { background:#9147ff; border-color:#bf94ff; box-shadow:0 0 0 4px rgba(145,71,255,.25); }
+        .cw2-sp-dot.skipped { background:#1c1c22; border-color:#555; border-style:dashed; }
+        .cw2-sp-label { font-size:9px; color:#777; white-space:nowrap; transition:color .2s; }
+        .cw2-sp-node.active .cw2-sp-label { color:#bf94ff; font-weight:bold; }
+        .cw2-sp-node.done .cw2-sp-label { color:#00e676; }
+        .cw2-sp-line { flex:1 1 auto; height:2px; background:#3a3a42; margin:0 4px; position:relative; top:-9px; transition:background .2s; min-width:8px; }
+        .cw2-sp-line.done { background:#00e676; }
+
+        /* ステップ表示制御 */
+        #cw2-body .cw2-step { display:none; }
+        #cw2-body .cw2-step.active { display:block; animation:cw2-fade .2s ease-out; }
+        @keyframes cw2-fade { from { opacity:0; transform:translateX(8px); } to { opacity:1; transform:none; } }
+        .cw2-step-head { display:flex; align-items:center; gap:8px; margin-bottom:4px; }
+        .cw2-step-icon { font-size:22px; }
+        .cw2-step-title { font-size:16px; font-weight:bold; color:#fff; }
+        .cw2-step-help { font-size:12px; color:#999; line-height:1.6; margin-bottom:16px; }
+
+        /* 全体表示モード: 全ステップ展開、ステッパー/フッター非表示 */
+        #create-left-panel.cw2-fullmode #cw2-stepper,
+        #create-left-panel.cw2-fullmode #cw2-foot { display:none; }
+        #create-left-panel.cw2-fullmode .cw2-step { display:block !important; border-top:1px dashed #333; padding-top:16px; margin-top:8px; }
+        #create-left-panel.cw2-fullmode .cw2-step:first-of-type { border-top:none; }
+
+        /* フッターナビ */
+        .cw2-foot { display:flex; align-items:center; gap:8px; margin-top:18px; padding-top:14px; border-top:1px solid #2a2a30; }
+        .cw2-btn { padding:9px 16px; border-radius:7px; font-size:13px; font-weight:bold; cursor:pointer; border:1px solid transparent; transition:all .15s; white-space:nowrap; }
+        .cw2-btn.cw2-back { background:transparent; border-color:#444; color:#aaa; }
+        .cw2-btn.cw2-back:hover { border-color:#888; color:#fff; }
+        .cw2-btn.cw2-back:disabled { opacity:.3; cursor:not-allowed; }
+        .cw2-btn.cw2-skip { background:transparent; border-color:#555; color:#bbb; }
+        .cw2-btn.cw2-skip:hover { background:rgba(255,255,255,.06); color:#fff; }
+        .cw2-btn.cw2-skipall { background:transparent; border-color:#555; color:#888; font-size:11px; }
+        .cw2-btn.cw2-skipall:hover { background:rgba(255,255,255,.06); color:#ccc; }
+        .cw2-btn.cw2-next { background:#9147ff; color:#fff; }
+        .cw2-btn.cw2-next:hover { background:#a259ff; }
+        .cw2-btn.cw2-next.finish { background:#00e676; color:#04210f; }
+
+        /* =========================================================
+           マット質感ボタン (高級イヤホンのアルマイト/艶消し樹脂イメージ)
+           ・光沢グラデは使わず、ほぼフラットな艶消し面
+           ・上端に極薄のエッジ受け光 (inset 1px) で微かな立体感
+           ・周囲は柔らかい拡散シャドウ (鋭いハイライトを作らない)
+           ・hover はネオン発光ではなく「わずかに明るい面 + そっと持ち上がる」
+           ・active は物理ボタンのように沈む (inset 影)
+           作成モーダル内のみに適用。
+           ========================================================= */
+
+        /* ヘッダーの「全体表示」トグルがパネル開閉ハンドル(left:500px)と重ならないよう余白確保 */
+        #create-left-panel > div:first-child { padding-right: 30px; }
+
+        /* --- マット共通: 副ボタン群 (全体表示 / ツールバー / 追加 / 自動 / ファイル選択) --- */
+        #cw2-toggle-all,
+        #create-modal input[type="file"]::file-selector-button,
+        #create-modal .rt-toolbar button:not(.rt-mode-toggle),
+        #create-modal .rt-mode-toggle,
+        #create-modal button[onclick*="addExternalLink"],
+        #create-modal button[onclick*="addAccordionTab"],
+        #create-modal button[onclick*="regenerateHashtag"] {
+            background: #26262b !important;            /* 艶消しグラファイト (フラット) */
+            border: 1px solid #34343b !important;
+            color: #c4c4cc !important;
+            border-radius: 9px !important;
+            font-weight: 600 !important; letter-spacing: .02em;
+            box-shadow:
+                inset 0 1px 0 rgba(255,255,255,.045),  /* 上端の微かな受け光 */
+                inset 0 -1px 0 rgba(0,0,0,.35),        /* 下端の沈み */
+                0 1px 2px rgba(0,0,0,.4),
+                0 2px 6px rgba(0,0,0,.28) !important;   /* 柔らかい拡散影 */
+            transition: background .18s ease, border-color .18s ease, color .18s ease, transform .12s ease, box-shadow .18s ease !important;
+        }
+        #cw2-toggle-all:hover,
+        #create-modal input[type="file"]::file-selector-button:hover,
+        #create-modal .rt-toolbar button:not(.rt-mode-toggle):hover,
+        #create-modal .rt-mode-toggle:hover,
+        #create-modal button[onclick*="addExternalLink"]:hover,
+        #create-modal button[onclick*="addAccordionTab"]:hover,
+        #create-modal button[onclick*="regenerateHashtag"]:hover {
+            background: #303036 !important;            /* ほんの少し明るい艶消し面 */
+            border-color: #45454e !important;
+            color: #fff !important;
+            transform: translateY(-1px);
+            box-shadow:
+                inset 0 1px 0 rgba(255,255,255,.06),
+                0 2px 4px rgba(0,0,0,.45),
+                0 5px 14px rgba(0,0,0,.35) !important;
+        }
+        #cw2-toggle-all:active,
+        #create-modal input[type="file"]::file-selector-button:active,
+        #create-modal .rt-toolbar button:not(.rt-mode-toggle):active,
+        #create-modal .rt-mode-toggle:active,
+        #create-modal button[onclick*="addExternalLink"]:active,
+        #create-modal button[onclick*="addAccordionTab"]:active,
+        #create-modal button[onclick*="regenerateHashtag"]:active {
+            transform: translateY(1px);
+            background: #222227 !important;
+            box-shadow:
+                inset 0 2px 5px rgba(0,0,0,.5),        /* 押し込まれた沈み込み */
+                inset 0 -1px 0 rgba(255,255,255,.02) !important;
+        }
+
+        /* 各ボタンの個別寸法 (共通質感に寄せつつサイズだけ調整) */
+        #cw2-toggle-all { padding: 6px 13px !important; font-size: 11px !important; }
+        #create-modal input[type="file"] { font-size: 12px; color: #9aa; padding: 4px 0; }
+        #create-modal input[type="file"]::file-selector-button { padding: 9px 18px !important; font-size: 12px !important; margin-right: 12px; cursor: pointer; }
+        #create-modal .rt-mode-toggle { padding: 5px 13px !important; }
+
+        /* タグ型トグル: ONの時だけ艶消しの中に微かな紫を灯す (発光ではなく着色) */
+        #create-modal .rt-mode-toggle.tag-mode {
+            background: #2b2540 !important;
+            border-color: #4a3d6b !important;
+            color: #c7b3f0 !important;
+        }
+
+        /* --- 入力欄: 沈んだ艶消しトレイ (奥まったマット面) --- */
+        #create-modal input[type="text"],
+        #create-modal input[type="number"],
+        #create-modal input[type="datetime-local"],
+        #create-modal select,
+        #create-modal textarea {
+            background: #1a1a1f !important;
+            border: 1px solid #2f2f37 !important;
+            border-radius: 9px !important;
+            color: #e8e8ee !important;
+            box-shadow: inset 0 1px 3px rgba(0,0,0,.4) !important;  /* 内側の沈み = 彫り込まれた面 */
+            transition: border-color .18s ease, box-shadow .18s ease, background .18s ease !important;
+        }
+        #create-modal input[type="text"]:focus,
+        #create-modal input[type="number"]:focus,
+        #create-modal input[type="datetime-local"]:focus,
+        #create-modal select:focus,
+        #create-modal textarea:focus {
+            border-color: #5a4d7a !important;          /* 艶消し紫の縁 (派手に光らせない) */
+            box-shadow:
+                inset 0 1px 3px rgba(0,0,0,.45),
+                0 0 0 3px rgba(90,77,122,.25) !important; /* 柔らかい艶消しリング */
+            background: #1c1c22 !important;
+            outline: none;
+        }
+        #create-modal input::placeholder,
+        #create-modal textarea::placeholder { color: #5c5c66; }
+
+        /* --- フッター主要ボタン: 艶消しの中で唯一の主役 (深い艶消し violet) --- */
+        .cw2-btn.cw2-next {
+            background: #6c4fd0 !important;             /* マット violet (グラデなし) */
+            color: #fff !important;
+            border: 1px solid #7d63d8 !important;
+            box-shadow:
+                inset 0 1px 0 rgba(255,255,255,.12),
+                0 1px 2px rgba(0,0,0,.4),
+                0 3px 10px rgba(40,20,80,.45) !important;
+            transition: background .18s ease, transform .12s ease, box-shadow .18s ease !important;
+        }
+        .cw2-btn.cw2-next:hover {
+            background: #795ce0 !important;
+            transform: translateY(-1px);
+            box-shadow:
+                inset 0 1px 0 rgba(255,255,255,.15),
+                0 4px 14px rgba(60,30,110,.5) !important;
+        }
+        .cw2-btn.cw2-next:active {
+            transform: translateY(1px);
+            background: #5e44ba !important;
+            box-shadow: inset 0 2px 6px rgba(0,0,0,.45) !important;
+        }
+        .cw2-btn.cw2-next.finish {
+            background: #1f9e63 !important;             /* マット green (作成する) */
+            border-color: #28b873 !important;
+            color: #eafff3 !important;
+            box-shadow:
+                inset 0 1px 0 rgba(255,255,255,.12),
+                0 1px 2px rgba(0,0,0,.4),
+                0 3px 10px rgba(10,60,35,.45) !important;
+        }
+        .cw2-btn.cw2-next.finish:hover {
+            background: #25b070 !important;
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.15), 0 4px 14px rgba(10,80,45,.5) !important;
+        }
+        .cw2-btn.cw2-next.finish:active { background: #1a8a56 !important; box-shadow: inset 0 2px 6px rgba(0,0,0,.45) !important; }
+
+        /* 戻る/スキップ系も艶消しの控えめボタンに統一 */
+        .cw2-btn.cw2-back, .cw2-btn.cw2-skip, .cw2-btn.cw2-skipall {
+            background: #24242a !important; border: 1px solid #33333b !important; color: #b6b6c0 !important;
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.035), 0 1px 2px rgba(0,0,0,.35) !important;
+            transition: background .18s, border-color .18s, color .18s, transform .12s !important;
+        }
+        .cw2-btn.cw2-back:hover, .cw2-btn.cw2-skip:hover, .cw2-btn.cw2-skipall:hover {
+            background: #2d2d34 !important; border-color: #44444d !important; color: #fff !important;
+        }
+        .cw2-btn.cw2-back:active, .cw2-btn.cw2-skip:active, .cw2-btn.cw2-skipall:active {
+            transform: translateY(1px); box-shadow: inset 0 2px 5px rgba(0,0,0,.4) !important;
+        }
+        .cw2-btn.cw2-back:disabled { opacity: .35; }
+
+        /* 主要 CTA (作成する / btn-primary) もマット violet に揃える */
+        #create-modal .btn-primary {
+            background: #6c4fd0 !important;
+            border: 1px solid #7d63d8 !important;
+            border-radius: 10px;
+            box-shadow:
+                inset 0 1px 0 rgba(255,255,255,.12),
+                0 1px 2px rgba(0,0,0,.4),
+                0 3px 12px rgba(40,20,80,.45);
+            transition: background .18s, transform .12s, box-shadow .18s;
+        }
+        #create-modal .btn-primary:hover {
+            background: #795ce0 !important; transform: translateY(-1px);
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.15), 0 5px 18px rgba(60,30,110,.5);
+        }
+        #create-modal .btn-primary:active {
+            transform: translateY(1px); background: #5e44ba !important;
+            box-shadow: inset 0 2px 6px rgba(0,0,0,.45);
+        }
+    </style>
+
+    <div id="create-modal" class="modal-overlay matte-ui" onclick="if(event.target===this) this.classList.remove('open')">
+        <div id="create-modal-inner">
+
+            <button id="create-panel-toggle" class="create-panel-toggle" title="編集パネルを開閉" onclick="window.toggleCreatePanel()">‹</button>
+
+            <!-- ===== 左パネル: 編集フォーム ===== -->
+            <div id="create-left-panel">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:14px;">
+                    <h3 style="margin:0; color: #bf94ff;">🎯 新しい大会を作成</h3>
+                    <button type="button" id="cw2-toggle-all" onclick="window.cw2ToggleAll()" title="全ての設定を一画面で表示/ステップ表示を切替"
+                        style="background:transparent; border:1px solid #555; color:#aaa; padding:5px 10px; border-radius:6px; font-size:11px; cursor:pointer; white-space:nowrap;">📋 全体表示</button>
+                </div>
+
+                <!-- Stripe風 ステッパー (・ー・ー・) -->
+                <div id="cw2-stepper" class="cw2-stepper"></div>
+
+                <!-- ステップ本体 (各ステップは既存フィールドをそのまま内包) -->
+                <div id="cw2-body">
+
+                <!-- STEP 1: 基本 -->
+                <div class="cw2-step" data-step="0">
+                    <div class="cw2-step-head"><span class="cw2-step-icon">🏆</span><span class="cw2-step-title">基本情報</span></div>
+                    <div class="cw2-step-help">大会の名前と公開範囲を決めます。名前だけ入れれば始められます。</div>
+                    <div class="form-group">
+                        <label>大会名 <span style="color:#e91916;">*</span></label>
+                        <input type="text" id="new-tourney-name" placeholder="例: 第1回 Rayvis Cup" oninput="window.updateCreatePreview()">
+                    </div>
+                    <div class="form-group">
+                        <label>公開設定</label>
+                        <select id="new-tourney-public">
+                            <option value="true">🌐 公開 (トップページの検索に表示される)</option>
+                            <option value="false">🔒 非公開 (URLを知っている人のみ閲覧可能)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- STEP 2: 見た目 -->
+                <div class="cw2-step" data-step="1">
+                    <div class="cw2-step-head"><span class="cw2-step-icon">🖼️</span><span class="cw2-step-title">見た目</span></div>
+                    <div class="cw2-step-help">サムネイルと概要文。後からいつでも変更できます。スキップOK。</div>
+                    <div class="form-group">
+                        <label>サムネイル画像 (任意)</label>
+                        <input type="file" id="new-tourney-image" accept="image/*">
+                        <div style="font-size: 10px; color: #777; margin-top: 4px;">※ トップページや概要ページに表示されます</div>
+                    </div>
+                    <div class="form-group">
+                        <label>大会の概要・説明 (任意)</label>
+                        <div id="new-desc-mount"></div>
+                    </div>
+                </div>
+
+                <!-- STEP 3: 日程・エントリー -->
+                <div class="cw2-step" data-step="2">
+                    <div class="cw2-step-head"><span class="cw2-step-icon">🗓️</span><span class="cw2-step-title">日程・エントリー</span></div>
+                    <div class="cw2-step-help">開催日時と、参加者の受付に関する設定です。スキップOK。</div>
+                    <div style="margin-bottom:16px;">
+                        <label style="display:block; font-size:12px; color:#aaa; margin-bottom:6px; font-weight:bold;">🗓 開催日時（任意）</label>
+                        <input type="datetime-local" id="new-event-date" oninput="window.updateCreatePreview()" style="width:100%; padding:8px; background:#0e0e10; border:1px solid #444; color:#fff; border-radius:4px; box-sizing:border-box; color-scheme:dark;">
+                        <div style="font-size:10px; color:#666; margin-top:4px;">空欄なら「未定」と表示されます</div>
+                    </div>
+                    <h4 style="margin:0 0 12px 0; color:#bf94ff; font-size:14px;">⏰ エントリー設定</h4>
+                    <div style="display:flex; gap:10px; margin-bottom:16px;">
+                        <div style="flex:2;">
+                            <label style="display:block; font-size:12px; color:#aaa; margin-bottom:6px; font-weight:bold;">エントリー締切（日時）</label>
+                            <input type="datetime-local" id="new-entry-deadline" oninput="window.updateCreatePreview()" style="width:100%; padding:8px; background:#0e0e10; border:1px solid #444; color:#fff; border-radius:4px; box-sizing:border-box; color-scheme:dark;">
+                            <div style="font-size:10px; color:#666; margin-top:4px;">空欄＝締切なし</div>
+                        </div>
+                        <div style="flex:1;">
+                            <label style="display:block; font-size:12px; color:#aaa; margin-bottom:6px; font-weight:bold;">定員</label>
+                            <input type="number" id="new-max-players" min="0" placeholder="0=無制限" oninput="window.updateCreatePreview()" style="width:100%; padding:8px; background:#0e0e10; border:1px solid #444; color:#fff; border-radius:4px; box-sizing:border-box;">
+                            <div style="font-size:10px; color:#666; margin-top:4px;">0で上限なし</div>
+                        </div>
+                    </div>
+                    <div style="margin-bottom:16px;">
+                        <label style="display:block; font-size:12px; color:#aaa; margin-bottom:6px; font-weight:bold;">満員/締切後のボタン挙動</label>
+                        <select id="new-closed-mode" oninput="window.updateCreatePreview()" style="width:100%; padding:8px; background:#0e0e10; border:1px solid #444; color:#fff; border-radius:4px; box-sizing:border-box;">
+                            <option value="closed">🔒 「エントリーは締め切られました」と表示（無効化）</option>
+                            <option value="waitlist">⏳ 「エントリー待機リスト」ボタンに切替</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- STEP 4: リンク・タグ -->
+                <div class="cw2-step" data-step="3">
+                    <div class="cw2-step-head"><span class="cw2-step-icon">🔗</span><span class="cw2-step-title">リンク・タグ</span></div>
+                    <div class="cw2-step-help">Discord等の外部リンクと、検索/シェア用のハッシュタグ。スキップOK。</div>
+                    <h4 style="margin:0 0 8px 0; color:#bf94ff; font-size:14px;">🔗 外部リンク（Discord・公式サイト等）</h4>
+                    <div style="font-size:10px; color:#888; margin-bottom:10px;">概要ページ上部にバッジで表示されます</div>
+                    <div id="new-links-container" style="display:flex; flex-direction:column; gap:8px; margin-bottom:10px;"></div>
+                    <button type="button" onclick="window.addExternalLink()" style="background:#2a2a2d; border:1px solid #555; color:#ccc; padding:6px 12px; border-radius:4px; cursor:pointer; font-size:11px; font-weight:bold;">＋ リンクを追加</button>
+
+                    <hr style="border:none; border-top:1px dashed #444; margin:20px 0;">
+
+                    <h4 style="margin:0 0 8px 0; color:#bf94ff; font-size:14px;">𝕏 シェア用ハッシュタグ</h4>
+                    <div style="display:flex; gap:6px; align-items:center; margin-bottom:10px;">
+                        <span style="color:#888; font-size:13px;">#</span>
+                        <input type="text" id="new-share-hashtag" placeholder="例: Rayvis Cup" oninput="window.updateCreatePreview()" style="flex:1; padding:8px; background:#0e0e10; border:1px solid #444; color:#fff; border-radius:4px; box-sizing:border-box;">
+                        <button type="button" onclick="window.regenerateHashtag()" style="background:#2a2a2d; border:1px solid #555; color:#ccc; padding:6px 10px; border-radius:4px; cursor:pointer; font-size:11px; white-space:nowrap;" title="大会名から自動生成">⟳ 自動</button>
+                    </div>
+                    <div style="font-size:10px; color:#666; margin-bottom:8px;">空欄なら大会名から自動生成されます</div>
+                </div>
+
+                <!-- STEP 5: 詳細タブ -->
+                <div class="cw2-step" data-step="4">
+                    <div class="cw2-step-head"><span class="cw2-step-icon">📋</span><span class="cw2-step-title">詳細タブ</span></div>
+                    <div class="cw2-step-help">ルール・スケジュールなどのアコーディオン。スキップOK。これで最後です。</div>
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                        <h4 style="margin:0; color:#bf94ff; font-size:14px;">📋 詳細タブ（アコーディオン）</h4>
+                        <button type="button" onclick="addAccordionTab()" style="background:#2a2a2d; border:1px solid #555; color:#ccc; padding:6px 12px; border-radius:4px; cursor:pointer; font-size:11px; font-weight:bold;">＋ タブを追加</button>
+                    </div>
+                    <div style="font-size:10px; color:#aaa; margin-bottom:15px;">ルールやスケジュールなどを自由に追加できます。タブの間にカーソルを乗せると追加ボタン、左の⋮⋮をドラッグで並び替えできます。</div>
+                    <div id="accordion-list-container" style="display:flex; flex-direction:column; gap:0; margin-bottom:20px;"></div>
+                </div>
+
+                </div><!-- /#cw2-body -->
+
+                <div id="create-status" style="color: #00e676; font-size: 12px; text-align: right; min-height: 16px;"></div>
+
+                <!-- ウィザード フッターナビ -->
+                <div id="cw2-foot" class="cw2-foot">
+                    <button type="button" class="cw2-btn cw2-back" id="cw2-back" onclick="window.cw2Back()">← 戻る</button>
+                    <div style="flex:1;"></div>
+                    <button type="button" class="cw2-btn cw2-skipall" id="cw2-skipall" onclick="window.cw2SkipAll()" title="残りをスキップして作成画面へ">以降全部スキップ ⏭</button>
+                    <button type="button" class="cw2-btn cw2-skip" id="cw2-skip" onclick="window.cw2Skip()">スキップ →</button>
+                    <button type="button" class="cw2-btn cw2-next" id="cw2-next" onclick="window.cw2Next()">次へ →</button>
+                </div>
+
+                <!-- 全体表示モード時のアクション (ステップ表示中は隠す) -->
+                <div id="cw2-fullbar" style="display:none; justify-content:flex-end; gap:10px; margin-top:15px;">
+                    <button onclick="document.getElementById('create-modal').classList.remove('open')" style="background: transparent; border: none; color: #aaa; cursor: pointer; padding: 8px 16px;">キャンセル</button>
+                </div>
+
+                <!-- 既存の作成ボタン (最終ステップ / 全体表示で使用。JSで配置先を切替) -->
+                <div id="cw2-submit-wrap" style="display:none;">
+                    <button id="btn-submit-create" class="btn-primary">作成する</button>
+                </div>
+            </div>
+
+            <!-- ===== 右パネル: フルページプレビュー ===== -->
+            <div id="create-right-panel">
+                <div id="create-right-panel-header">
+                    <div>
+                        <span class="preview-label">👁 ページプレビュー</span>
+                        <span class="preview-badge">LIVE</span>
+                        <span style="font-size:10px; color:#555; margin-left:10px;">作成後に表示されるページのプレビューです</span>
+                    </div>
+                    <button onclick="document.getElementById('create-modal').classList.remove('open')" title="閉じる" style="background:none; border:1px solid #444; color:#888; width:26px; height:26px; border-radius:50%; cursor:pointer; font-size:14px; line-height:1; display:flex; align-items:center; justify-content:center; flex-shrink:0;">×</button>
+                </div>
+                <div id="create-right-panel-body">
+                    <img id="create-preview-thumb" class="preview-hero" style="display:none;" alt="thumbnail preview">
+                    <h2 id="create-preview-title" class="preview-title">大会名がここに表示されます</h2>
+                    <div id="create-preview-event-date" style="color:#aaa; font-size:13px; margin: 2px 0 10px 0;">📅 未定</div>
+                    <div id="create-preview-links" style="display:flex; flex-wrap:wrap; gap:8px; margin: 8px 0 14px 0;"></div>
+                    <div id="create-preview-desc" class="preview-desc-box">概要を入力するとここに反映されます。</div>
+                    <div id="create-preview-accordion"></div>
+
+                    <div id="create-preview-entry-panel" style="background:#1c1c22; border:1px solid #333; border-radius:8px; padding:14px 18px; margin-top:30px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+                            <div style="font-size:13px; color:#ccc;">
+                                <span style="color:#00e676; font-weight:bold;">👥</span>
+                                <span><span style="color:#00e676; font-weight:bold; font-size:16px;">0</span> <span id="create-preview-count-suffix">名がエントリー中</span></span>
+                            </div>
+                            <div id="create-preview-deadline" style="font-size:12px; color:#bf94ff; font-weight:bold; display:none;">⏰ <span id="create-preview-deadline-text"></span></div>
+                        </div>
+                        <div id="create-preview-progress-wrap" style="display:none;">
+                            <div style="background:#0e0e10; border-radius:10px; overflow:hidden; height:8px; border:1px solid #333;">
+                                <div id="create-preview-progress-bar" style="height:100%; width:0%; background: linear-gradient(90deg, #00e676, #9147ff); transition: width 0.4s;"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <button id="create-preview-entry-btn" style="margin-top:14px; width:100%; padding:14px; background:#00e676; color:#000; font-weight:bold; font-size:14px; border:none; border-radius:6px;">✍️ エントリーする</button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script type="module">
+        import { auth, db } from "./js/config.js";
+        import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-auth.js";
+        // ★修正: onSnapshot, orderBy を追加
+        import { collection, query, where, getDocs, addDoc, doc, getDoc, updateDoc, onSnapshot, orderBy, or } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore.js";
+
+        // ★追加: 相手が承認した時に自動でツリーを進めるためのロジックを読み込む
+        import { publishMatchLogic } from "./js/tourney_logic.js";
+
+        const WORKER_URL = "https://rayvis-uproader.morotasatoru.workers.dev";
+
+        // ===== リッチテキスト変換ヘルパー =====
+        const _tagsToHtml = function(text) {
+            if (!text) return "";
+            let s = text.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+            s = s.replace(/\[L\]([\s\S]*?)\[\/L\]/g, '<span class="text-l">$1</span>');
+            s = s.replace(/\[M\]([\s\S]*?)\[\/M\]/g, '<span class="text-m">$1</span>');
+            s = s.replace(/\[S\]([\s\S]*?)\[\/S\]/g, '<span class="text-s">$1</span>');
+            s = s.replace(/\[IMG\]([\s\S]*?)\[\/IMG\]/g, (_, url) => `<img src="${url.replace(/"/g, "&quot;")}" class="rt-img">`);
+            s = s.replace(/\[VIDEO\]([\s\S]*?)\[\/VIDEO\]/g, (_, url) => `<video src="${url.replace(/"/g, "&quot;")}" controls style="max-width:100%; border-radius:8px; margin:10px 0; display:block;"></video>`);
+            s = s.replace(/\n/g, '<br>');
+            return s;
+        };
+        const _htmlToTags = function(html) {
+            if (!html) return "";
+            let s = html.replace(/<br\s*\/?>/gi, '\n');
+            s = s.replace(/<\/div>/gi, '\n').replace(/<div[^>]*>/gi, '');
+            s = s.replace(/<\/p>/gi, '\n').replace(/<p[^>]*>/gi, '');
+            s = s.replace(/<img[^>]*src="([^"]*)"[^>]*>/gi, '[IMG]$1[/IMG]');
+            s = s.replace(/<video[^>]*src="([^"]*)"[^>]*>[\s\S]*?<\/video>/gi, '[VIDEO]$1[/VIDEO]');
+            s = s.replace(/<span[^>]*class="text-l"[^>]*>([\s\S]*?)<\/span>/gi, '[L]$1[/L]');
+            s = s.replace(/<span[^>]*class="text-m"[^>]*>([\s\S]*?)<\/span>/gi, '[M]$1[/M]');
+            s = s.replace(/<span[^>]*class="text-s"[^>]*>([\s\S]*?)<\/span>/gi, '[S]$1[/S]');
+            s = s.replace(/<[^>]+>/g, '');
+            const tmp = document.createElement('textarea');
+            tmp.innerHTML = s;
+            return tmp.value;
+        };
+        const _contentToHtml = function(text) {
+            if (!text) return "";
+            const looksHtml = /<(span|img|video|br|div|p)\b/i.test(text);
+            if (looksHtml) {
+                let s = text;
+                s = s.replace(/\[L\]([\s\S]*?)\[\/L\]/g, '<span class="text-l">$1</span>');
+                s = s.replace(/\[M\]([\s\S]*?)\[\/M\]/g, '<span class="text-m">$1</span>');
+                s = s.replace(/\[S\]([\s\S]*?)\[\/S\]/g, '<span class="text-s">$1</span>');
+                s = s.replace(/\[IMG\]([\s\S]*?)\[\/IMG\]/g, (_, url) => `<img src="${url.replace(/"/g, "&quot;")}" class="rt-img">`);
+                s = s.replace(/\[VIDEO\]([\s\S]*?)\[\/VIDEO\]/g, (_, url) => `<video src="${url.replace(/"/g, "&quot;")}" controls style="max-width:100%; border-radius:8px; margin:10px 0; display:block;"></video>`);
+                return s;
+            }
+            return _tagsToHtml(text);
+        };
+        window.contentToHtml = _contentToHtml;
+
+        // ===== リッチエディタ ファクトリ (オプティミスティックUI + XHRプログレス搭載) =====
+        window.createRichEditor = function(options = {}) {
+            const wrap = document.createElement('div');
+            wrap.className = 'rt-editor-wrap';
+
+            const toolbar = document.createElement('div');
+            toolbar.className = 'rt-toolbar';
+            toolbar.innerHTML = `
+                <button type="button" data-tag="L" style="background:#333; border:1px solid #555; color:#fff; border-radius:3px; padding:2px 10px; font-size:11px; cursor:pointer; font-weight:bold;">🔠 大</button>
+                <button type="button" data-tag="M" style="background:#333; border:1px solid #555; color:#fff; border-radius:3px; padding:2px 10px; font-size:11px; cursor:pointer; font-weight:bold;">🔡 中</button>
+                <button type="button" data-tag="S" style="background:#333; border:1px solid #555; color:#fff; border-radius:3px; padding:2px 10px; font-size:11px; cursor:pointer;">🔤 小</button>
+                <button type="button" data-tag="CLEAR" style="background:#2a2a2d; border:1px solid #555; color:#aaa; border-radius:3px; padding:2px 10px; font-size:11px; cursor:pointer;" title="サイズを標準に戻す">↺ 標準</button>
+                ${options.withImage ? `
+                    <button type="button" data-action="img" style="background:#2a2a2d; border:1px solid #9147ff; color:#bf94ff; border-radius:3px; padding:2px 10px; font-size:11px; cursor:pointer; font-weight:bold; margin-left:6px;">📎 画像 / 動画</button>
+                    <input type="file" class="rt-img-input" accept="image/*,video/mp4,video/webm" style="display:none;">
+                ` : ''}
+                <button type="button" class="rt-mode-toggle" title="編集モードを切替">🔄 タグ型</button>
+            `;
+
+            const wys = document.createElement('div');
+            wys.className = 'rt-editor';
+            wys.contentEditable = "true";
+            wys.dataset.placeholder = options.placeholder || "";
+            if (options.minHeight) wys.style.minHeight = options.minHeight;
+
+            const ta = document.createElement('textarea');
+            ta.className = 'rt-editor';
+            ta.placeholder = options.placeholder || "";
+            ta.style.display = "none";
+            ta.style.fontFamily = "monospace";
+            if (options.minHeight) ta.style.minHeight = options.minHeight;
+
+            wrap.appendChild(toolbar);
+            wrap.appendChild(wys);
+            wrap.appendChild(ta);
+
+            let mode = options.mode || "wysiwyg";
+            const modeBtn = toolbar.querySelector('.rt-mode-toggle');
+
+            const updateEmpty = () => {
+                const isEmpty = !wys.textContent.trim()
+                    && !wys.querySelector('img')
+                    && !wys.querySelector('video')
+                    && !wys.querySelector('.rt-upload-wrapper');
+                wys.dataset.empty = isEmpty ? "true" : "false";
+            };
+
+            const setMode = (m) => {
+                if (m === mode) return;
+                if (m === "tag") {
+                    ta.value = _htmlToTags(wys.innerHTML);
+                    wys.style.display = "none";
+                    ta.style.display = "block";
+                    modeBtn.textContent = "🎨 直感型";
+                    modeBtn.classList.add('tag-mode');
+                } else {
+                    wys.innerHTML = _tagsToHtml(ta.value);
+                    ta.style.display = "none";
+                    wys.style.display = "block";
+                    modeBtn.textContent = "🔄 タグ型";
+                    modeBtn.classList.remove('tag-mode');
+                }
+                mode = m;
+                updateEmpty();
+            };
+
+            const getValue = () => mode === "tag" ? ta.value : wys.innerHTML;
+            const setValue = (val) => {
+                wys.innerHTML = _contentToHtml(val || "");
+                ta.value = _htmlToTags(wys.innerHTML);
+                updateEmpty();
+            };
+
+            toolbar.querySelectorAll('button[data-tag]').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    const tag = btn.dataset.tag;
+                    if (mode === "tag") {
+                        if (tag === "CLEAR") return;
+                        const start = ta.selectionStart, end = ta.selectionEnd;
+                        const text = ta.value;
+                        // ★既存のサイズタグを除去してから付け直す（ネスト累積による倍々サイズ化を防止）
+                        const sel = (text.slice(start, end) || "ここに文字").replace(/\[\/?[LMS]\]/g, '');
+                        ta.value = text.slice(0, start) + `[${tag}]${sel}[/${tag}]` + text.slice(end);
+                        ta.focus();
+                        if (options.onChange) options.onChange();
+                    } else {
+                        wys.focus();
+                        const sel = window.getSelection();
+                        if (!sel || sel.rangeCount === 0) return;
+                        const range = sel.getRangeAt(0);
+                        if (!wys.contains(range.commonAncestorContainer)) return;
+                        if (tag === "CLEAR") {
+                            const frag = range.extractContents();
+                            frag.querySelectorAll && frag.querySelectorAll('.text-l, .text-m, .text-s').forEach(s => {
+                                const parent = s.parentNode;
+                                while (s.firstChild) parent.insertBefore(s.firstChild, s);
+                                parent.removeChild(s);
+                            });
+                            range.insertNode(frag);
+                        } else {
+                            const cls = tag === "L" ? "text-l" : (tag === "M" ? "text-m" : "text-s");
+                            if (range.collapsed) {
+                                const span = document.createElement('span');
+                                span.className = cls;
+                                span.textContent = "ここに文字";
+                                range.insertNode(span);
+                                const r2 = document.createRange();
+                                r2.selectNodeContents(span);
+                                sel.removeAllRanges(); sel.addRange(r2);
+                            } else {
+                                // ★選択範囲が既存のサイズspan全体を覆うなら、その span のクラスを差し替える
+                                //   （新たに包むとネストして font-size: Xem が累積するため）
+                                let host = range.commonAncestorContainer;
+                                if (host.nodeType === Node.TEXT_NODE) host = host.parentNode;
+                                const wrapper = host && host.closest ? host.closest('.text-l, .text-m, .text-s') : null;
+                                if (wrapper && wys.contains(wrapper) && range.toString() === wrapper.textContent) {
+                                    wrapper.className = cls;
+                                    const r2 = document.createRange();
+                                    r2.selectNodeContents(wrapper);
+                                    sel.removeAllRanges(); sel.addRange(r2);
+                                } else {
+                                    // フラグメント内に残った既存サイズspanは剥がしてから新しいクラスで包む
+                                    const frag = range.extractContents();
+                                    if (frag.querySelectorAll) {
+                                        frag.querySelectorAll('.text-l, .text-m, .text-s').forEach(s => {
+                                            const parent = s.parentNode;
+                                            while (s.firstChild) parent.insertBefore(s.firstChild, s);
+                                            parent.removeChild(s);
+                                        });
+                                    }
+                                    const span = document.createElement('span');
+                                    span.className = cls;
+                                    span.appendChild(frag);
+                                    range.insertNode(span);
+                                    const r2 = document.createRange();
+                                    r2.selectNodeContents(span);
+                                    sel.removeAllRanges(); sel.addRange(r2);
+                                }
+                            }
+                        }
+                        updateEmpty();
+                        if (options.onChange) options.onChange();
+                    }
+                });
+            });
+
+            modeBtn.addEventListener('click', () => setMode(mode === "wysiwyg" ? "tag" : "wysiwyg"));
+
+            // 画像 / 動画 (オプティミスティックUI + XHR プログレス)
+            if (options.withImage) {
+                const imgBtn = toolbar.querySelector('button[data-action="img"]');
+                const imgInput = toolbar.querySelector('.rt-img-input');
+
+                imgBtn.addEventListener('click', () => imgInput.click());
+
+                imgInput.addEventListener('change', () => {
+                    const file = imgInput.files[0];
+                    if (!file) return;
+
+                    const localUrl = URL.createObjectURL(file);
+                    const isVideo = file.type.startsWith('video/');
+                    const tempId = 'upload_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+
+                    if (mode === "tag") {
+                        const start = ta.selectionStart, end = ta.selectionEnd;
+                        const text = ta.value;
+                        const placeholder = `\n[UPLOADING:${tempId} 0%]\n`;
+                        ta.value = text.slice(0, start) + placeholder + text.slice(end);
+                    } else {
+                        const wrapper = document.createElement('div');
+                        wrapper.id = tempId;
+                        wrapper.className = "rt-upload-wrapper";
+                        wrapper.contentEditable = "false";
+                        wrapper.style.cssText = "position:relative; display:block; width:100%; background:#111; border-radius:8px; overflow:hidden; margin:10px 0;";
+
+                        const mediaHtml = isVideo
+                            ? `<video src="${localUrl}" style="width:100%; opacity:0.3; display:block;"></video>`
+                            : `<img src="${localUrl}" style="width:100%; opacity:0.3; display:block;">`;
+
+                        wrapper.innerHTML = `
+                            ${mediaHtml}
+                            <div style="position:absolute; inset:0; display:flex; flex-direction:column; justify-content:center; align-items:center; background:rgba(0,0,0,0.5);">
+                                <span class="progress-text" style="color:#00e676; font-size:14px; font-weight:bold; margin-bottom:8px; text-shadow:0 2px 4px #000;">送信中... 0%</span>
+                                <div style="width:70%; height:6px; background:#222; border-radius:3px; overflow:hidden; border:1px solid #444;">
+                                    <div class="progress-bar-fill" style="width:0%; height:100%; background:linear-gradient(90deg, #9147ff, #00e676); transition:width 0.2s;"></div>
+                                </div>
+                            </div>
+                        `;
+
+                        const sel = window.getSelection();
+                        if (sel && sel.rangeCount > 0 && wys.contains(sel.getRangeAt(0).commonAncestorContainer)) {
+                            sel.getRangeAt(0).insertNode(wrapper);
+                        } else {
+                            wys.appendChild(wrapper);
+                        }
+                        updateEmpty();
+                    }
+                    if (options.onChange) options.onChange();
+
+                    const rawExt = (file.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '');
+                    const ext = rawExt || 'bin';
+                    const safeName = Math.random().toString(36).substring(2, 10);
+                    const filename = `backgrounds/media_${Date.now()}_${safeName}.${ext}`;
+                    const uploadUrl = `${WORKER_URL}/${filename}`;
+
+                    const xhr = new XMLHttpRequest();
+                    xhr.open('PUT', uploadUrl, true);
+                    xhr.setRequestHeader('Content-Type', file.type);
+
+                    xhr.upload.onprogress = (e) => {
+                        if (!e.lengthComputable) return;
+                        const percent = Math.round((e.loaded / e.total) * 100);
+                        if (mode === "tag") {
+                            ta.value = ta.value.replace(new RegExp(`\\[UPLOADING:${tempId} \\d+%\\]`), `[UPLOADING:${tempId} ${percent}%]`);
+                        } else {
+                            const wrapperEl = document.getElementById(tempId);
+                            if (wrapperEl) {
+                                const bar = wrapperEl.querySelector('.progress-bar-fill');
+                                const txt = wrapperEl.querySelector('.progress-text');
+                                if (bar) bar.style.width = percent + '%';
+                                if (txt) txt.innerText = `送信中... ${percent}%`;
+                            }
+                        }
+                    };
+
+                    const handleError = () => {
+                        if (mode === "tag") {
+                            ta.value = ta.value.replace(new RegExp(`\\[UPLOADING:${tempId} \\d+%\\]`), `\n[エラー: アップロード失敗]\n`);
+                        } else {
+                            const wrapperEl = document.getElementById(tempId);
+                            if (wrapperEl) {
+                                wrapperEl.innerHTML = `<div style="color:#e91916; padding:15px; border:1px dashed #e91916; border-radius:6px; text-align:center; font-weight:bold; margin:10px 0;">❌ アップロードに失敗しました</div>`;
+                            }
+                        }
+                        URL.revokeObjectURL(localUrl);
+                        if (options.onChange) options.onChange();
+                    };
+
+                    xhr.onload = () => {
+                        if (xhr.status >= 200 && xhr.status < 300) {
+                            let data;
+                            try { data = JSON.parse(xhr.responseText); } catch(_) { return handleError(); }
+                            const publicUrl = data.publicUrl;
+                            if (!publicUrl) return handleError();
+
+                            if (mode === "tag") {
+                                const finalTag = isVideo ? `\n[VIDEO]${publicUrl}[/VIDEO]\n` : `\n[IMG]${publicUrl}[/IMG]\n`;
+                                ta.value = ta.value.replace(new RegExp(`\\[UPLOADING:${tempId} \\d+%\\]`), finalTag);
+                            } else {
+                                const wrapperEl = document.getElementById(tempId);
+                                if (wrapperEl) {
+                                    const mediaEl = isVideo ? document.createElement('video') : document.createElement('img');
+                                    mediaEl.src = publicUrl;
+                                    if (isVideo) {
+                                        mediaEl.controls = true;
+                                        mediaEl.style.cssText = "max-width:100%; border-radius:8px; margin:10px 0; display:block;";
+                                    } else {
+                                        mediaEl.className = "rt-img";
+                                    }
+                                    wrapperEl.parentNode.replaceChild(mediaEl, wrapperEl);
+                                }
+                            }
+                            URL.revokeObjectURL(localUrl);
+                            updateEmpty();
+                            if (options.onChange) options.onChange();
+                        } else {
+                            handleError();
+                        }
+                    };
+
+                    xhr.onerror = handleError;
+                    xhr.send(file);
+                    imgInput.value = "";
+                });
+            }
+
+            wys.addEventListener('input', () => { updateEmpty(); if (options.onChange) options.onChange(); });
+            ta.addEventListener('input', () => { if (options.onChange) options.onChange(); });
+
+            setValue(options.initial || "");
+            setMode(mode);
+            return { root: wrap, getValue, setValue, setMode, getMode: () => mode, wysEl: wys, taEl: ta };
+        };
+
+        let currentUser = null;
+
+        onAuthStateChanged(auth, (user) => {
+            if (!user) { location.href = "index.html"; return; }
+            currentUser = user;
+            document.getElementById("header-user-name").innerText = user.displayName + " さん";
+            loadTournaments();
+            loadEntries();
+        });
+
+        document.getElementById("btn-logout").addEventListener("click", () => { signOut(auth); });
+
+        async function loadTournaments() {
+            const grid = document.getElementById("tourney-grid");
+            try {
+                // ★修正: 自分が「オーナー」または「モデレーターリストに含まれる」大会を取得
+                const q = query(
+                    collection(db, "seeds"),
+                    or(
+                        where("ownerUid", "==", currentUser.uid),
+                        where("moderators", "array-contains", currentUser.uid)
+                    )
+                );
+                const snap = await getDocs(q);
+                const list = [];
+                snap.forEach(d => list.push({ id: d.id, ...d.data() }));
+                list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+                grid.innerHTML = "";
+                if (list.length === 0) {
+                    grid.innerHTML = "<div style='color:#888; grid-column: 1/-1;'>まだ大会がありません。「＋ 新しい大会を作成」から作ってみましょう！</div>";
+                    return;
+                }
+
+                list.forEach(t => {
+                    const dateStr = t.eventDate
+                        ? (() => { const d = new Date(t.eventDate); return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`; })()
+                        : (t.createdAt ? new Date(t.createdAt).toLocaleDateString("ja-JP") : "未定");
+                    const badgeClass = t.isPublic ? "public" : "private";
+                    const badgeText = t.isPublic ? "🌐 公開" : "🔒 非公開";
+                    const typeText = t.type === "DOUBLE" ? "ダブルエリミネーション" : (t.type === "SWISS" ? "スイスドロー" : "シングルエリミネーション");
+                    
+                    const thumbUrl = t.coverImageUrl || "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
+
+                    // ★追加: 権限バッジの判定
+                    const isOwner = t.ownerUid === currentUser.uid;
+                    const roleBadge = isOwner
+                        ? `<span class="tc-badge" style="background:#9147ff; color:#fff; border:none; margin-right:5px;">👑 主催者</span>`
+                        : `<span class="tc-badge" style="background:#5c6bc0; color:#fff; border:none; margin-right:5px;">🛡️ 運営スタッフ</span>`;
+
+                    grid.innerHTML += `
+                        <div class="tourney-card">
+                            <img src="${thumbUrl}" class="tc-thumb" alt="thumbnail">
+                            <div class="tc-content">
+                                <div style="margin-bottom:8px;">${roleBadge}</div>
+                                <h3 class="tc-title">${t.name}</h3>
+                                <div class="tc-meta">
+                                    <span class="tc-badge ${badgeClass}">${badgeText}</span>
+                                    <span>📅 ${dateStr}</span>
+                                </div>
+                                <div style="font-size: 11px; color: #666; margin-bottom: 15px;">
+                                    形式: ${typeText} / 勝利条件: ${t.pointsToWin || 2}本
+                                </div>
+                                
+                                <div class="tc-actions">
+                                    <a href="admin.html?id=${t.id}" class="btn-action btn-admin">⚙️ 管理</a>
+                                    <a href="detail.html?id=${t.id}" class="btn-action btn-viewer">📄 概要ページ</a>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+            } catch (error) {
+                console.error(error);
+                grid.innerHTML = "<div style='color:#e91916;'>読み込みに失敗しました。</div>";
+            }
+        }
+
+        // エントリー中の大会を読み込み、次の対戦情報を表示
+        async function loadEntries() {
+            const entryGrid = document.getElementById("entry-grid");
+            try {
+                const qEntries = query(collection(db, "entries"), where("uid", "==", currentUser.uid));
+                const snapEntries = await getDocs(qEntries);
+
+                if (snapEntries.empty) {
+                    entryGrid.innerHTML = "<div style='color:#888; grid-column:1/-1;'>現在エントリー中の大会はありません。</div>";
+                    return;
+                }
+
+                // seedId → エントリー名・状態 のマップを作成
+                const entryMap = {};
+                snapEntries.forEach(d => {
+                    const data = d.data();
+                    entryMap[data.seedId] = {
+                        id: d.id,
+                        playerName: data.playerName,
+                        checkedIn: data.checkedIn || false
+                    };
+                });
+
+                entryGrid.innerHTML = "";
+
+                for (const sid of Object.keys(entryMap)) {
+                    const snapSeed = await getDoc(doc(db, "seeds", sid));
+                    if (!snapSeed.exists()) continue;
+                    const t = { id: snapSeed.id, ...snapSeed.data() };
+
+                    const entryInfo = entryMap[sid];
+                    const myName = entryInfo.playerName;
+                    const myEntryId = entryInfo.id;
+                    const isCheckedIn = entryInfo.checkedIn;
+
+                    let nextOpponent = "未定";
+                    let nextTime = "未設定";
+                    let matchInfo = "トーナメント表がまだありません";
+
+                    const qMatches = query(collection(db, "matches"), where("seedId", "==", sid));
+                    const snapMatches = await getDocs(qMatches);
+
+                    // 全マッチ情報をグローバルに保持（承認時の進行ロジックで使うため）
+                    window.currentTourneyMatches = [];
+                    snapMatches.forEach(d => window.currentTourneyMatches.push({ docId: d.id, ...d.data() }));
+
+                    let upcomingMatch = null;
+                    snapMatches.forEach(d => {
+                        const m = { docId: d.id, ...d.data() };
+                        if ((m.p1 === myName || m.p2 === myName) && !m.winner) {
+                            if (!upcomingMatch || m.round < upcomingMatch.round) upcomingMatch = m;
+                        }
+                    });
+
+                    let actionHtml = "";
+
+                    if (upcomingMatch) {
+                        const isP1 = upcomingMatch.p1 === myName;
+                        const opp = isP1 ? upcomingMatch.p2 : upcomingMatch.p1;
+                        nextOpponent = (opp && opp !== "" && opp !== "Bye") ? opp : "未定 (Wait...)";
+
+                        if (upcomingMatch.scheduledTime) {
+                            const timeStr = upcomingMatch.scheduledTime;
+                            if (timeStr.includes("-") && timeStr.includes(" ")) {
+                                const [dPart, tPart] = timeStr.split(" ");
+                                const [, mo, dy] = dPart.split("-");
+                                nextTime = `${parseInt(mo)}月${parseInt(dy)}日 ${tPart}`;
+                            } else {
+                                nextTime = timeStr;
+                            }
+                        }
+
+                        const typeLabel = upcomingMatch.bracketType
+                            ? upcomingMatch.bracketType.charAt(0) + upcomingMatch.bracketType.slice(1).toLowerCase()
+                            : "";
+                        matchInfo = `${typeLabel} R${upcomingMatch.round}`;
+
+                        // ★追加: 勝敗報告のUIロジック生成
+                        const mStatus = upcomingMatch.matchStatus || "ready";
+
+                        if (opp && opp !== "" && opp !== "Bye") {
+                            const escAttr = (s) => String(s).replace(/'/g, "&#39;").replace(/"/g, "&quot;");
+
+                            // ★追加: チャットボタン
+                            actionHtml += `
+                                <button onclick="window.openChatModal('${escAttr(upcomingMatch.docId)}', '${escAttr(opp)}', '${escAttr(myName)}')"
+                                        style="margin-top:12px; width:100%; padding:10px; background:rgba(145,71,255,0.1); color:#bf94ff; border:1px solid #9147ff; border-radius:6px; font-weight:bold; font-size:13px; cursor:pointer; transition:0.2s;"
+                                        onmouseover="this.style.background='rgba(145,71,255,0.3)'" onmouseout="this.style.background='rgba(145,71,255,0.1)'">
+                                    💬 対戦相手とチャットする
+                                </button>
+                            `;
+
+                            if (mStatus === "ready") {
+                                actionHtml = `
+                                    <button onclick="window.openReportModal('${escAttr(upcomingMatch.docId)}', '${escAttr(myName)}', '${escAttr(opp)}', '${isP1 ? 'p1' : 'p2'}', ${upcomingMatch.pointsToWin || 2})"
+                                            style="margin-top:12px; width:100%; padding:10px; background:linear-gradient(135deg, #5c6bc0, #3f51b5); color:#fff; border:none; border-radius:6px; font-weight:bold; font-size:13px; cursor:pointer; box-shadow:0 4px 10px rgba(92,107,192,0.3);">
+                                        📝 試合結果を報告する
+                                    </button>`;
+                            } else if (mStatus === "reported") {
+                                const rep = upcomingMatch.report || {};
+                                if (rep.byName === myName) {
+                                    const myRepScore = isP1 ? rep.p1Score : rep.p2Score;
+                                    const oppRepScore = isP1 ? rep.p2Score : rep.p1Score;
+                                    actionHtml = `
+                                        <div style="margin-top:12px; padding:12px; background:#111; border:1px solid #444; border-radius:6px;">
+                                            <div style="font-size:11px; color:#aaa; text-align:center; margin-bottom:6px;">⏳ 相手の承認待ち...</div>
+                                            <div style="text-align:center; font-size:16px; font-weight:bold; color:#fff; margin-bottom:4px;">あなた <span style="color:#00e676;">${myRepScore}</span> - <span style="color:#e91916;">${oppRepScore}</span> 相手</div>
+                                            <div style="font-size:10px; color:#888; text-align:center; margin-bottom:10px;">この内容で報告済みです。間違っていたら修正できます。</div>
+                                            <button onclick="window.openReportModal('${escAttr(upcomingMatch.docId)}', '${escAttr(myName)}', '${escAttr(opp)}', '${isP1 ? 'p1' : 'p2'}', ${upcomingMatch.pointsToWin || 2}, ${myRepScore}, ${oppRepScore})"
+                                                    style="width:100%; padding:8px; background:transparent; color:#bf94ff; border:1px solid #9147ff; border-radius:6px; font-weight:bold; font-size:12px; cursor:pointer;">✏️ 報告を修正する</button>
+                                        </div>`;
+                                } else {
+                                    const myReportedScore = isP1 ? rep.p1Score : rep.p2Score;
+                                    const oppReportedScore = isP1 ? rep.p2Score : rep.p1Score;
+                                    actionHtml = `
+                                        <div style="margin-top:12px; padding:12px; background:rgba(233,25,22,0.1); border:1px solid #e91916; border-radius:6px;">
+                                            <div style="font-size:11px; color:#ff6b6b; margin-bottom:8px; text-align:center; font-weight:bold;">⚠️ 相手から結果が報告されました</div>
+                                            <div style="text-align:center; font-size:18px; font-weight:bold; color:#fff; margin-bottom:12px;">あなた <span style="color:#00e676;">${myReportedScore}</span> - <span style="color:#e91916;">${oppReportedScore}</span> 相手</div>
+                                            <div style="display:flex; gap:8px;">
+                                                <button onclick="window.approveReport('${escAttr(upcomingMatch.docId)}', '${escAttr(myName)}')" style="flex:1; background:#00e676; color:#000; border:none; padding:8px; border-radius:4px; cursor:pointer; font-weight:bold; font-size:12px; box-shadow:0 2px 8px rgba(0,230,118,0.3);">✅ 承認</button>
+                                                <button onclick="window.disputeReport('${escAttr(upcomingMatch.docId)}')" style="flex:1; background:#e91916; color:#fff; border:none; padding:8px; border-radius:4px; cursor:pointer; font-weight:bold; font-size:12px; box-shadow:0 2px 8px rgba(233,25,22,0.3);">❌ 異議あり</button>
+                                            </div>
+                                        </div>`;
+                                }
+                            } else if (mStatus === "disputed") {
+                                actionHtml = `<div style="margin-top:12px; padding:10px; background:rgba(255,152,0,0.1); border:1px solid #ff9800; color:#ffb74d; border-radius:6px; text-align:center; font-size:12px; font-weight:bold;">🚨 異議申し立て中<br><span style="font-size:10px;">(運営の確認をお待ちください)</span></div>`;
+                            }
+                        }
+
+                    } else if (!snapMatches.empty) {
+                        matchInfo = "出番待ち / 敗退 / 終了";
+                    }
+
+                    const thumbUrl = t.coverImageUrl || "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
+                    const safeName = t.name.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+                    const safeMyName = myName.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+                    const safeOpponent = nextOpponent.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+                    entryGrid.innerHTML += `
+                        <div class="tourney-card" style="border-color:#00e676;">
+                            <img src="${thumbUrl}" class="tc-thumb" alt="thumbnail">
+                            <div class="tc-content">
+                                <h3 class="tc-title">${safeName}</h3>
+                                <div style="font-size:11px; color:#aaa; margin-bottom:15px;">
+                                    エントリー名: <span style="color:#fff; font-weight:bold;">${safeMyName}</span>
+                                </div>
+                                <div style="background:#111; border:1px dashed #444; border-radius:4px; padding:10px; margin-bottom:15px;">
+                                    <div style="font-size:10px; color:#00e676; font-weight:bold; margin-bottom:4px;">${matchInfo}</div>
+                                    <div style="font-size:12px; color:#ccc; margin-bottom:4px;">🆚 対戦相手: <span style="color:#fff; font-weight:bold;">${safeOpponent}</span></div>
+                                    <div style="font-size:12px; color:#ccc;">🕒 開始時間: <span style="color:#bf94ff; font-weight:bold;">${nextTime}</span></div>
+                                    ${actionHtml}
+                                </div>
+                                <div class="tc-actions">
+                                    ${t.checkinEnabled && !isCheckedIn ? `<button onclick="window.doCheckin('${myEntryId}')" class="btn-action" style="background:#ff9800; color:#000; border:none; cursor:pointer;">📢 チェックイン</button>` : ''}
+                                    ${t.checkinEnabled && isCheckedIn ? `<span class="btn-action" style="background:#333; color:#00e676; cursor:default; border:1px solid #00e676;">☑️ チェックイン済</span>` : ''}
+                                    <a href="detail.html?id=${t.id}" class="btn-action btn-viewer">📄 概要</a>
+                                    <a href="viewer.html?id=${t.id}" class="btn-action" style="background:#9147ff; color:#fff;">📺 視聴・進行</a>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }
+
+                if (entryGrid.innerHTML === "") {
+                    entryGrid.innerHTML = "<div style='color:#888; grid-column:1/-1;'>大会情報が見つかりませんでした。</div>";
+                }
+
+            } catch (error) {
+                console.error(error);
+                entryGrid.innerHTML = "<div style='color:#e91916;'>読み込みに失敗しました。</div>";
+            }
+        }
+
+        // ★追加: 参加者によるチェックイン処理
+        window.doCheckin = async function(entryId) {
+            if (!confirm("大会のチェックイン（出席確認）を行いますか？")) return;
+            try {
+                await updateDoc(doc(db, "entries", entryId), {
+                    checkedIn: true,
+                    checkinAt: Date.now()
+                });
+                alert("✅ チェックインが完了しました！");
+                loadEntries();
+            } catch (e) {
+                alert("チェックインに失敗しました: " + e.message);
+            }
+        };
+
+        // 大会作成処理
+        document.getElementById("btn-submit-create").addEventListener("click", async () => {
+            const nameInput = document.getElementById("new-tourney-name");
+            const descValue = descEditor ? descEditor.getValue() : "";
+            const publicInput = document.getElementById("new-tourney-public");
+            const imageInput = document.getElementById("new-tourney-image");
+            const btn = document.getElementById("btn-submit-create");
+            const statusLabel = document.getElementById("create-status");
+
+            const name = nameInput.value.trim();
+            if (!name) return alert("大会名を入力してください");
+
+            // ★追加: アコーディオンデータの収集
+            const accordionTabs = [];
+            document.querySelectorAll('.accordion-edit-item').forEach(item => {
+                const title = item.querySelector('.acc-title-input').value.trim();
+                const content = item._rtEditor ? item._rtEditor.getValue().trim() : "";
+                if (title || content) accordionTabs.push({ title, content });
+            });
+
+            // 開催日時
+            const eventDateRaw = document.getElementById('new-event-date').value;
+            const eventDate = eventDateRaw ? new Date(eventDateRaw).toISOString() : "";
+
+            // エントリー設定
+            const deadlineRaw = document.getElementById('new-entry-deadline').value;
+            const entryDeadline = deadlineRaw ? new Date(deadlineRaw).toISOString() : "";
+            const maxPlayers = Math.max(0, parseInt(document.getElementById('new-max-players').value) || 0);
+            const closedMode = document.getElementById('new-closed-mode').value || "closed";
+            const shareHashtag = document.getElementById('new-share-hashtag').value.trim();
+
+            // 外部リンク
+            const externalLinks = [];
+            document.querySelectorAll('#new-links-container .ext-link-row').forEach(row => {
+                const url = row.querySelector('.ext-link-url').value.trim();
+                if (!url) return;
+                externalLinks.push({
+                    type: row.querySelector('.ext-link-type').value,
+                    url,
+                    label: row.querySelector('.ext-link-label').value.trim()
+                });
+            });
+
+            btn.innerText = "作成中...";
+            btn.disabled = true;
+            statusLabel.innerText = "準備中...";
+
+            try {
+                let uploadedImageUrl = "";
+                const file = imageInput.files[0];
+
+                if (file) {
+                    statusLabel.innerText = "画像をアップロード中... (R2)";
+                    const ext = file.name.split('.').pop();
+                    const safeName = Math.random().toString(36).substring(2, 10);
+                    const filename = `backgrounds/thumb_${Date.now()}_${safeName}.${ext}`;
+                    
+                    const res = await fetch(`${WORKER_URL}/${filename}`, {
+                        method: 'PUT',
+                        body: file,
+                        headers: { 'Content-Type': file.type }
+                    });
+                    const data = await res.json();
+                    uploadedImageUrl = data.publicUrl;
+                }
+
+                statusLabel.innerText = "データを保存中...";
+
+                await addDoc(collection(db, "seeds"), {
+                    name: name,
+                    description: descValue,
+                    coverImageUrl: uploadedImageUrl,
+                    accordionTabs: accordionTabs,
+                    eventDate,
+                    entryDeadline,
+                    maxPlayers,
+                    closedMode,
+                    shareHashtag,
+                    externalLinks,
+                    ownerUid: currentUser.uid,
+                    isPublic: publicInput.value === "true",
+                    createdAt: Date.now(),
+                    type: "DOUBLE",
+                    playerCount: 8,
+                    pointsToWin: 2,
+                    bracketGenerated: false,
+                    roundNames: {},
+                    scheduleList: []
+                });
+
+                // リセットして閉じる
+                document.getElementById('create-modal').classList.remove('open');
+                nameInput.value = "";
+                if (descEditor) descEditor.setValue("");
+                imageInput.value = "";
+                document.getElementById("accordion-list-container").innerHTML = "";
+                document.getElementById("new-event-date").value = "";
+                document.getElementById("new-entry-deadline").value = "";
+                document.getElementById("new-max-players").value = "";
+                document.getElementById("new-closed-mode").value = "closed";
+                document.getElementById("new-share-hashtag").value = "";
+                document.getElementById("new-links-container").innerHTML = "";
+                const thumbPrev = document.getElementById('create-preview-thumb');
+                if (thumbPrev) { thumbPrev.style.display = "none"; thumbPrev.src = ""; }
+                if (typeof window.updateCreatePreview === 'function') window.updateCreatePreview();
+                statusLabel.innerText = "";
+                btn.innerText = "作成する";
+                btn.disabled = false;
+                
+                loadTournaments();
+
+            } catch (error) {
+                console.error("作成エラー:", error);
+                alert("作成に失敗しました: " + error.message);
+                statusLabel.innerText = "";
+                btn.innerText = "作成する";
+                btn.disabled = false;
+            }
+        });
+
+        // =====================================
+        // ★ アコーディオンのUI・プレビュー・画像アップロード機能
+        // =====================================
+
+        // 概要欄リッチエディタの初期化
+        let descEditor = null;
+        function ensureDescEditor() {
+            if (descEditor) return descEditor;
+            const mount = document.getElementById('new-desc-mount');
+            descEditor = window.createRichEditor({
+                placeholder: '大会の簡単な説明を記述してください...',
+                withImage: true,
+                minHeight: '100px',
+                onChange: () => window.updateCreatePreview()
+            });
+            mount.appendChild(descEditor.root);
+            return descEditor;
+        }
+
+        // ============================================
+        // 作成ウィザード (ステップ表示 + Stripe風ステッパー)
+        // ============================================
+        const CW2_STEPS = [
+            { label: "基本" }, { label: "見た目" }, { label: "日程" }, { label: "リンク" }, { label: "詳細" }
+        ];
+        const cw2 = { step: 0, status: [], full: false };
+
+        function cw2RenderStepper() {
+            const el = document.getElementById("cw2-stepper");
+            if (!el) return;
+            let html = "";
+            CW2_STEPS.forEach((s, i) => {
+                let dotCls = "cw2-sp-dot";
+                let nodeCls = "cw2-sp-node";
+                let inner = (i + 1);
+                if (i === cw2.step) { dotCls += " active"; nodeCls += " active"; }
+                else if (cw2.status[i] === "done") { dotCls += " done"; nodeCls += " done"; inner = "✓"; }
+                else if (cw2.status[i] === "skipped") { dotCls += " skipped"; }
+                // 番号(ノード)クリックでそのステップへジャンプ
+                html += `<div class="${nodeCls}" role="button" tabindex="0" title="${s.label}へ移動" onclick="window.cw2GoTo(${i})"><div class="${dotCls}">${inner}</div><div class="cw2-sp-label">${s.label}</div></div>`;
+                if (i < CW2_STEPS.length - 1) {
+                    const lineDone = (cw2.status[i] === "done") ? " done" : "";
+                    html += `<div class="cw2-sp-line${lineDone}"></div>`;
+                }
+            });
+            el.innerHTML = html;
+        }
+
+        // ステッパーの番号クリックで任意ステップへジャンプ
+        window.cw2GoTo = function (i) {
+            if (i < 0 || i >= CW2_STEPS.length) return;
+            // 通過した手前のステップは未確定なら done 扱いに (進捗が自然に進む)
+            if (i > cw2.step) {
+                for (let k = cw2.step; k < i; k++) {
+                    if (cw2.status[k] === "pending") cw2.status[k] = "done";
+                }
+            }
+            // 全体表示中ならステップ表示に戻してから移動
+            if (cw2.full) window.cw2ToggleAll();
+            cw2.step = i;
+            cw2ShowStep();
+        };
+
+        function cw2ShowStep() {
+            document.querySelectorAll('#cw2-body .cw2-step').forEach(d => {
+                d.classList.toggle("active", parseInt(d.dataset.step) === cw2.step);
+            });
+            cw2RenderStepper();
+            const isLast = cw2.step === CW2_STEPS.length - 1;
+            const back = document.getElementById("cw2-back");
+            const next = document.getElementById("cw2-next");
+            const skip = document.getElementById("cw2-skip");
+            const skipall = document.getElementById("cw2-skipall");
+            if (back) back.disabled = (cw2.step === 0);
+            if (next) { next.classList.toggle("finish", isLast); next.innerText = isLast ? "✓ 作成する" : "次へ →"; }
+            // 最終ステップでは「スキップ」「以降全部スキップ」は不要
+            if (skip) skip.style.display = isLast ? "none" : "";
+            if (skipall) skipall.style.display = isLast ? "none" : "";
+        }
+
+        window.cw2Next = function () {
+            if (cw2.step === CW2_STEPS.length - 1) {
+                // 最終ステップ → 作成。名前未入力なら基本ステップへ戻す
+                const nameEl = document.getElementById("new-tourney-name");
+                if (!nameEl || !nameEl.value.trim()) {
+                    alert("大会名を入力してください");
+                    cw2.step = 0; cw2ShowStep();
+                    setTimeout(() => { const n = document.getElementById("new-tourney-name"); if (n) n.focus(); }, 50);
+                    return;
+                }
+                cw2.status[cw2.step] = "done";
+                document.getElementById("btn-submit-create").click();
+                return;
+            }
+            cw2.status[cw2.step] = "done";
+            cw2.step++;
+            cw2ShowStep();
+        };
+        window.cw2Skip = function () {
+            cw2.status[cw2.step] = "skipped";
+            cw2.step++;
+            cw2ShowStep();
+        };
+        window.cw2SkipAll = function () {
+            for (let i = cw2.step; i < CW2_STEPS.length - 1; i++) {
+                if (cw2.status[i] !== "done") cw2.status[i] = "skipped";
+            }
+            cw2.step = CW2_STEPS.length - 1; // 最終ステップ(詳細)へ
+            cw2ShowStep();
+        };
+        window.cw2Back = function () {
+            if (cw2.step === 0) return;
+            cw2.step--;
+            cw2ShowStep();
+        };
+
+        // 全体表示 ⇄ ステップ表示 切替
+        window.cw2ToggleAll = function () {
+            cw2.full = !cw2.full;
+            const panel = document.getElementById("create-left-panel");
+            const toggleBtn = document.getElementById("cw2-toggle-all");
+            const submitWrap = document.getElementById("cw2-submit-wrap");
+            const fullbar = document.getElementById("cw2-fullbar");
+            panel.classList.toggle("cw2-fullmode", cw2.full);
+            if (cw2.full) {
+                // 全部表示 + 末尾に「キャンセル / 作成する」
+                if (toggleBtn) toggleBtn.innerHTML = "🪜 ステップ表示";
+                if (fullbar) {
+                    fullbar.style.display = "flex";
+                    if (submitWrap) { submitWrap.style.display = "inline-block"; fullbar.appendChild(submitWrap); }
+                }
+            } else {
+                if (toggleBtn) toggleBtn.innerHTML = "📋 全体表示";
+                if (fullbar) fullbar.style.display = "none";
+                if (submitWrap) submitWrap.style.display = "none";
+                cw2ShowStep();
+            }
+        };
+
+        function cw2Reset() {
+            cw2.step = 0;
+            cw2.status = CW2_STEPS.map(() => "pending");
+            cw2.full = false;
+            const panel = document.getElementById("create-left-panel");
+            if (panel) panel.classList.remove("cw2-fullmode");
+            const toggleBtn = document.getElementById("cw2-toggle-all");
+            if (toggleBtn) toggleBtn.innerHTML = "📋 全体表示";
+            const fullbar = document.getElementById("cw2-fullbar");
+            if (fullbar) fullbar.style.display = "none";
+            const submitWrap = document.getElementById("cw2-submit-wrap");
+            if (submitWrap) submitWrap.style.display = "none";
+            cw2ShowStep();
+        }
+
+        // ステッパー番号のキーボード操作 (Enter/Space でジャンプ)
+        document.addEventListener("keydown", (e) => {
+            if (e.key !== "Enter" && e.key !== " ") return;
+            const node = e.target.closest && e.target.closest(".cw2-sp-node");
+            if (!node || !node.closest("#cw2-stepper")) return;
+            e.preventDefault();
+            const nodes = Array.from(document.querySelectorAll("#cw2-stepper .cw2-sp-node"));
+            const idx = nodes.indexOf(node);
+            if (idx >= 0) window.cw2GoTo(idx);
+        });
+
+        // 作成モーダルを開く
+        window.openCreateModal = function() {
+            document.getElementById('create-modal').classList.add('open');
+            ensureDescEditor();
+            window.rebuildGapZones();
+            window.updateCreatePreview();
+            cw2Reset();
+        };
+
+        // 編集パネル開閉
+        window.toggleCreatePanel = function() {
+            const panel = document.getElementById('create-left-panel');
+            const btn = document.getElementById('create-panel-toggle');
+            const collapsed = panel.classList.toggle('collapsed');
+            btn.classList.toggle('collapsed', collapsed);
+            btn.textContent = collapsed ? '›' : '‹';
+        };
+
+        // タブ追加 (insertBefore指定で挿入位置を制御)
+        window.addAccordionTab = function(title = "", content = "", insertBefore = null) {
+            const container = document.getElementById("accordion-list-container");
+            const div = document.createElement("div");
+            div.className = "accordion-edit-item";
+            div.style.cssText = "background:#111; border:1px solid #333; border-radius:6px; padding:15px; position:relative;";
+
+            div.innerHTML = `
+                <button type="button" class="acc-drag-handle" title="ドラッグして並び替え">⋮⋮</button>
+                <button type="button" class="acc-delete-btn" style="position:absolute; top:10px; right:10px; background:none; border:none; color:#e91916; cursor:pointer; font-size:16px;" title="削除">×</button>
+                <input type="text" class="acc-title-input" placeholder="タブ名 (例: スケジュール)" style="width:calc(100% - 60px); padding:8px; background:#000; border:1px solid #444; color:#fff; border-radius:4px; box-sizing:border-box; margin-bottom:10px; font-weight:bold;">
+                <div class="acc-editor-mount"></div>
+            `;
+
+            div.querySelector('.acc-delete-btn').addEventListener('click', () => {
+                div.remove();
+                window.rebuildGapZones();
+                window.updateCreatePreview();
+            });
+
+            div.querySelector('.acc-title-input').value = title;
+            div.querySelector('.acc-title-input').addEventListener('input', () => window.updateCreatePreview());
+
+            const editor = window.createRichEditor({
+                initial: content,
+                placeholder: '内容を入力してください...',
+                withImage: true,
+                onChange: () => window.updateCreatePreview()
+            });
+            div.querySelector('.acc-editor-mount').appendChild(editor.root);
+            div._rtEditor = editor;
+
+            window.attachDragHandlers(div);
+
+            if (insertBefore) {
+                container.insertBefore(div, insertBefore);
+            } else {
+                container.appendChild(div);
+            }
+            window.rebuildGapZones();
+            window.updateCreatePreview();
+            div.querySelector('.acc-title-input').focus();
+        };
+
+        // タブ間・末尾のギャップゾーン（挿入トリガー）を再構築
+        window.rebuildGapZones = function() {
+            const container = document.getElementById("accordion-list-container");
+            container.querySelectorAll('.tab-gap-zone').forEach(el => el.remove());
+
+            const tabs = [...container.querySelectorAll('.accordion-edit-item')];
+
+            const makeGap = (insertBeforeEl) => {
+                const gap = document.createElement('div');
+                gap.className = 'tab-gap-zone';
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'tab-gap-btn';
+                btn.textContent = '＋ タブをここに追加';
+                btn.addEventListener('click', () => {
+                    window.addAccordionTab('', '', insertBeforeEl);
+                });
+                gap.appendChild(btn);
+                return gap;
+            };
+
+            tabs.forEach(tab => {
+                const nextSibling = tab.nextSibling;
+                const gap = makeGap(nextSibling);
+                container.insertBefore(gap, nextSibling);
+            });
+            if (tabs.length === 0) {
+                container.appendChild(makeGap(null));
+            }
+        };
+
+        // ドラッグ&ドロップ並び替え
+        window.attachDragHandlers = function(item) {
+            const handle = item.querySelector('.acc-drag-handle');
+            if (!handle) return;
+            handle.addEventListener('mousedown', () => { item.draggable = true; });
+            handle.addEventListener('mouseup', () => { item.draggable = false; });
+
+            item.addEventListener('dragstart', (e) => {
+                item.classList.add('dragging');
+                e.dataTransfer.effectAllowed = 'move';
+                try { e.dataTransfer.setData('text/plain', 'tab'); } catch(_) {}
+            });
+            item.addEventListener('dragend', () => {
+                item.classList.remove('dragging');
+                item.draggable = false;
+                document.querySelectorAll('.accordion-edit-item').forEach(el => {
+                    el.classList.remove('drag-over-top', 'drag-over-bottom');
+                });
+            });
+            item.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                const dragging = document.querySelector('.accordion-edit-item.dragging');
+                if (!dragging || dragging === item) return;
+                const rect = item.getBoundingClientRect();
+                const after = (e.clientY - rect.top) > rect.height / 2;
+                item.classList.toggle('drag-over-bottom', after);
+                item.classList.toggle('drag-over-top', !after);
+            });
+            item.addEventListener('dragleave', () => {
+                item.classList.remove('drag-over-top', 'drag-over-bottom');
+            });
+            item.addEventListener('drop', (e) => {
+                e.preventDefault();
+                const dragging = document.querySelector('.accordion-edit-item.dragging');
+                if (!dragging || dragging === item) return;
+                const rect = item.getBoundingClientRect();
+                const after = (e.clientY - rect.top) > rect.height / 2;
+                item.classList.remove('drag-over-top', 'drag-over-bottom');
+                const container = document.getElementById("accordion-list-container");
+                if (after) {
+                    container.insertBefore(dragging, item.nextSibling);
+                } else {
+                    container.insertBefore(dragging, item);
+                }
+                window.rebuildGapZones();
+                window.updateCreatePreview();
+            });
+        };
+
+        // ハッシュタグ自動生成
+        window.autoHashtag = function(name) {
+            if (!name) return "Rayvis";
+            return name.replace(/[\s\-　\(\)\[\]【】「」『』、。・,.!?！？#＃@＠]/g, "").replace(/[^\p{L}\p{N}_]/gu, "");
+        };
+        window.regenerateHashtag = function() {
+            const name = document.getElementById('new-tourney-name').value.trim();
+            document.getElementById('new-share-hashtag').value = window.autoHashtag(name);
+            window.updateCreatePreview();
+        };
+
+        // 外部リンク行の追加
+        window.addExternalLink = function(type = "discord", url = "", label = "") {
+            const container = document.getElementById('new-links-container');
+            const row = document.createElement('div');
+            row.className = "ext-link-row";
+            row.style.cssText = "display:flex; flex-wrap:wrap; gap:6px; align-items:center; background:#0e0e10; border:1px solid #2a2a30; border-radius:4px; padding:6px;";
+            row.innerHTML = `
+                <select class="ext-link-type" style="flex:0 1 auto; min-width:110px; background:#0e0e10; border:1px solid #444; color:#fff; border-radius:4px; padding:6px; font-size:12px;">
+                    <option value="discord">💬 Discord</option>
+                    <option value="x">𝕏 X</option>
+                    <option value="website">🌐 Web</option>
+                    <option value="youtube">▶ YouTube</option>
+                    <option value="twitch">📺 Twitch</option>
+                    <option value="other">🔗 その他</option>
+                </select>
+                <input type="url" class="ext-link-url" placeholder="https://..." style="flex:2 1 160px; min-width:140px; padding:6px 8px; background:#0e0e10; border:1px solid #444; color:#fff; border-radius:4px; font-size:12px; box-sizing:border-box;">
+                <input type="text" class="ext-link-label" placeholder="表示名(任意)" style="flex:1 1 120px; min-width:100px; padding:6px 8px; background:#0e0e10; border:1px solid #444; color:#fff; border-radius:4px; font-size:12px; box-sizing:border-box;">
+                <button type="button" class="ext-link-del" style="background:none; border:none; color:#e91916; cursor:pointer; font-size:14px; padding:0 4px; margin-left:auto;" title="削除">×</button>
+            `;
+            row.querySelector('.ext-link-type').value = type;
+            row.querySelector('.ext-link-url').value = url;
+            row.querySelector('.ext-link-label').value = label;
+            row.querySelector('.ext-link-del').addEventListener('click', () => { row.remove(); window.updateCreatePreview(); });
+            row.querySelector('.ext-link-type').addEventListener('change', () => window.updateCreatePreview());
+            row.querySelector('.ext-link-url').addEventListener('input', () => window.updateCreatePreview());
+            row.querySelector('.ext-link-label').addEventListener('input', () => window.updateCreatePreview());
+            container.appendChild(row);
+            window.updateCreatePreview();
+        };
+
+        // フルページプレビューの更新
+        window.updateCreatePreview = function() {
+            const titleVal = document.getElementById('new-tourney-name').value.trim();
+            const descVal = descEditor ? descEditor.getValue() : "";
+            document.getElementById('create-preview-title').innerText = titleVal || '大会名がここに表示されます';
+            const previewDesc = document.getElementById('create-preview-desc');
+            if (descVal && descVal.trim()) previewDesc.innerHTML = window.contentToHtml(descVal);
+            else previewDesc.innerText = '概要を入力するとここに反映されます。';
+
+            // 開催日時プレビュー
+            const evRaw = document.getElementById('new-event-date').value;
+            const evEl = document.getElementById('create-preview-event-date');
+            if (evRaw) {
+                const d = new Date(evRaw);
+                const dateStr = `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+                evEl.innerText = `📅 ${dateStr}`;
+            } else {
+                evEl.innerText = "📅 未定";
+            }
+
+            // 外部リンクのプレビュー
+            const linksRow = document.getElementById('create-preview-links');
+            const styleMap = {
+                discord: { bg: "#5865F2", color: "#fff", icon: "💬", label: "Discord" },
+                x:       { bg: "#000",    color: "#fff", icon: "𝕏",  label: "X (Twitter)" },
+                website: { bg: "#444",    color: "#fff", icon: "🌐", label: "Website" },
+                youtube: { bg: "#FF0000", color: "#fff", icon: "▶",  label: "YouTube" },
+                twitch:  { bg: "#9147ff", color: "#fff", icon: "📺", label: "Twitch" },
+                other:   { bg: "#2a2a2d", color: "#ccc", icon: "🔗", label: "Link" }
+            };
+            const links = [];
+            document.querySelectorAll('#new-links-container .ext-link-row').forEach(row => {
+                const url = row.querySelector('.ext-link-url').value.trim();
+                if (!url) return;
+                links.push({
+                    type: row.querySelector('.ext-link-type').value,
+                    url,
+                    label: row.querySelector('.ext-link-label').value.trim()
+                });
+            });
+            linksRow.innerHTML = links.map(l => {
+                const s = styleMap[l.type] || styleMap.other;
+                const text = (l.label || s.label).replace(/</g, "&lt;");
+                return `<span style="background:${s.bg}; color:${s.color}; padding:5px 11px; border-radius:20px; font-size:12px; font-weight:bold; display:inline-flex; align-items:center; gap:6px;"><span>${s.icon}</span><span>${text}</span></span>`;
+            }).join("");
+
+            // エントリー設定プレビュー
+            const max = Math.max(0, parseInt(document.getElementById('new-max-players').value) || 0);
+            const dlRaw = document.getElementById('new-entry-deadline').value;
+            const closedMode = document.getElementById('new-closed-mode').value;
+            const suffix = document.getElementById('create-preview-count-suffix');
+            const progWrap = document.getElementById('create-preview-progress-wrap');
+            const progBar = document.getElementById('create-preview-progress-bar');
+            const dlBox = document.getElementById('create-preview-deadline');
+            const dlText = document.getElementById('create-preview-deadline-text');
+            const previewBtn = document.getElementById('create-preview-entry-btn');
+
+            if (max > 0) {
+                suffix.innerText = `/ ${max}名`;
+                progBar.style.width = "0%";
+                progWrap.style.display = "block";
+            } else {
+                suffix.innerText = "名がエントリー中";
+                progWrap.style.display = "none";
+            }
+
+            if (dlRaw) {
+                const ms = new Date(dlRaw).getTime();
+                const now = Date.now();
+                if (ms > now) {
+                    const diff = ms - now;
+                    const days = Math.floor(diff / 86400000);
+                    const hours = Math.floor((diff % 86400000) / 3600000);
+                    dlText.innerText = days > 0 ? `締切まで残り ${days}日 ${hours}時間` : `締切まで残り ${hours}時間`;
+                    dlBox.style.display = "block";
+                    previewBtn.disabled = false;
+                    previewBtn.style.background = "#00e676";
+                    previewBtn.style.color = "#000";
+                    previewBtn.innerText = "✍️ エントリーする";
+                } else {
+                    dlText.innerText = "エントリー締切済み";
+                    dlBox.style.display = "block";
+                    if (closedMode === "waitlist") {
+                        previewBtn.disabled = false;
+                        previewBtn.style.background = "#ff9800";
+                        previewBtn.style.color = "#000";
+                        previewBtn.innerText = "⏳ エントリー待機リストに登録";
+                    } else {
+                        previewBtn.disabled = true;
+                        previewBtn.style.background = "#333";
+                        previewBtn.style.color = "#888";
+                        previewBtn.innerText = "🔒 エントリーは締め切られました";
+                    }
+                }
+            } else {
+                dlBox.style.display = "none";
+                previewBtn.disabled = false;
+                previewBtn.style.background = "#00e676";
+                previewBtn.style.color = "#000";
+                previewBtn.innerText = "✍️ エントリーする";
+            }
+
+            const tabs = [];
+            document.querySelectorAll('.accordion-edit-item').forEach(item => {
+                const title = item.querySelector('.acc-title-input').value.trim();
+                const content = item._rtEditor ? item._rtEditor.getValue().trim() : "";
+                if (title || content) tabs.push({ title, content });
+            });
+
+            const container = document.getElementById('create-preview-accordion');
+            if (tabs.length > 0) {
+                let html = `<h3 style="margin:30px 0 15px 0; font-size:18px; border-bottom:2px solid #333; padding-bottom:8px;">Information</h3>`;
+                tabs.forEach(tab => {
+                    const safeTitle = (tab.title || "").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+                    const safeContent = window.contentToHtml(tab.content || "");
+                    html += `
+                        <div class="accordion-section">
+                            <details>
+                                <summary>${safeTitle || '(無題)'}</summary>
+                                <div class="accordion-content">${safeContent}</div>
+                            </details>
+                        </div>`;
+                });
+                container.innerHTML = html;
+            } else {
+                container.innerHTML = '<p style="color:#555; font-size:13px; margin-top:20px;">タブを追加するとここにプレビューされます</p>';
+            }
+        };
+
+        // サムネ画像入力 → 右パネルプレビューへ反映
+        document.getElementById('new-tourney-image').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            const preview = document.getElementById('create-preview-thumb');
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(ev) {
+                    preview.src = ev.target.result;
+                    preview.style.display = "block";
+                };
+                reader.readAsDataURL(file);
+            } else {
+                preview.style.display = "none";
+            }
+        });
+
+        // ==========================================
+        // ★ 勝敗報告と承認のロジック
+        // ==========================================
+
+        window.openReportModal = function(matchId, myName, oppName, mySlot, pts, preMy, preOpp) {
+            document.getElementById('report-match-id').value = matchId;
+            document.getElementById('report-my-slot').value = mySlot;
+            document.getElementById('report-points-to-win').value = pts;
+            document.getElementById('report-my-name').innerText = myName;
+            document.getElementById('report-opp-name').innerText = oppName;
+            // 修正時は前回報告値をプリフィル (新規は 0)
+            document.getElementById('report-my-score').value = Number.isFinite(preMy) ? preMy : 0;
+            document.getElementById('report-opp-score').value = Number.isFinite(preOpp) ? preOpp : 0;
+            const titleEl = document.querySelector('#report-modal h3');
+            const btnEl = document.getElementById('btn-submit-report');
+            const isEdit = Number.isFinite(preMy) || Number.isFinite(preOpp);
+            if (titleEl) titleEl.innerText = isEdit ? "✏️ 報告内容の修正" : "📝 試合結果の報告";
+            if (btnEl) btnEl.innerText = isEdit ? "修正して再送信" : "報告を送信";
+            document.getElementById('report-status').innerText = "";
+            document.getElementById('report-modal').style.display = 'flex';
+        };
+
+        window.submitReport = async function() {
+            const matchId = document.getElementById('report-match-id').value;
+            const mySlot = document.getElementById('report-my-slot').value;
+            const ptsToWin = parseInt(document.getElementById('report-points-to-win').value);
+            const myScore = parseInt(document.getElementById('report-my-score').value);
+            const oppScore = parseInt(document.getElementById('report-opp-score').value);
+            const myName = document.getElementById('report-my-name').innerText;
+            const oppName = document.getElementById('report-opp-name').innerText;
+
+            const btn = document.getElementById('btn-submit-report');
+            const status = document.getElementById('report-status');
+
+            if (myScore < ptsToWin && oppScore < ptsToWin) {
+                status.style.color = "#e91916";
+                status.innerText = `どちらかが勝利条件(${ptsToWin}本)に達している必要があります。`;
+                return;
+            }
+
+            let winnerName = null;
+            if (myScore > oppScore) winnerName = myName;
+            else if (oppScore > myScore) winnerName = oppName;
+
+            btn.innerText = "送信中..."; btn.disabled = true;
+
+            try {
+                const reportData = {
+                    byName: myName,
+                    p1Score: mySlot === 'p1' ? myScore : oppScore,
+                    p2Score: mySlot === 'p2' ? myScore : oppScore,
+                    winner: winnerName
+                };
+
+                await updateDoc(doc(db, "matches", matchId), {
+                    matchStatus: "reported",
+                    report: reportData
+                });
+
+                status.style.color = "#00e676";
+                status.innerText = "報告を送信しました！相手の承認を待ちます。";
+
+                setTimeout(() => {
+                    document.getElementById('report-modal').style.display = 'none';
+                    btn.innerText = "報告を送信"; btn.disabled = false;
+                    loadEntries();
+                }, 1000);
+
+            } catch (e) {
+                status.style.color = "#e91916";
+                status.innerText = "エラー: " + e.message;
+                btn.innerText = "報告を送信"; btn.disabled = false;
+            }
+        };
+
+        window.approveReport = async function(matchId) {
+            if (!confirm("相手の報告を承認し、結果を確定させますか？\n（確定後はトーナメントが自動進行します）")) return;
+
+            const m = window.currentTourneyMatches.find(x => x.docId === matchId);
+            if (!m || !m.report) return alert("試合データが見つかりません。");
+
+            try {
+                const rep = m.report;
+
+                const updateData = {
+                    matchStatus: "completed",
+                    p1Score: rep.p1Score,
+                    p2Score: rep.p2Score,
+                    winner: rep.winner,
+                    d_p1Score: rep.p1Score,
+                    d_p2Score: rep.p2Score,
+                    d_winner: rep.winner,
+                    endedAt: Date.now()
+                };
+
+                await updateDoc(doc(db, "matches", matchId), updateData);
+
+                const updatedMatch = { ...m, ...updateData };
+                window.currentTourneyMatches = window.currentTourneyMatches.map(x => x.docId === matchId ? updatedMatch : x);
+
+                await publishMatchLogic(window.currentTourneyMatches, matchId);
+
+                alert("✅ 承認しました！トーナメント表が自動進行しました。");
+                loadEntries();
+
+            } catch (e) {
+                console.error(e);
+                alert("承認中にエラーが発生しました: " + e.message);
+            }
+        };
+
+        window.disputeReport = async function(matchId) {
+            const reason = prompt("結果に異議を申し立てます。\n運営へ伝える理由を入力してください:");
+            if (reason === null) return;
+
+            try {
+                await updateDoc(doc(db, "matches", matchId), {
+                    matchStatus: "disputed",
+                    "report.disputeReason": reason
+                });
+                alert("🚨 運営に異議を申し立てました。対応をお待ちください。");
+                loadEntries();
+            } catch (e) {
+                alert("エラー: " + e.message);
+            }
+        };
+
+        // ==========================================
+        // ★ リアルタイムチャットのロジック
+        // ==========================================
+        let currentChatUnsubscribe = null;
+        let currentChatMatchId = null;
+        let currentChatMyName = null;
+
+        window.openChatModal = function(matchId, oppName, myName) {
+            currentChatMatchId = matchId;
+            currentChatMyName = myName;
+            document.getElementById('chat-opp-name').innerText = oppName;
+            document.getElementById('chat-modal').style.display = 'flex';
+
+            const messagesDiv = document.getElementById('chat-messages');
+            messagesDiv.innerHTML = '<div style="color:#666; text-align:center; font-size:12px; margin-top:20px;">読み込み中...</div>';
+
+            if (currentChatUnsubscribe) currentChatUnsubscribe();
+
+            const q = query(collection(db, "matches", matchId, "messages"), orderBy("createdAt"));
+            currentChatUnsubscribe = onSnapshot(q, (snap) => {
+                messagesDiv.innerHTML = "";
+
+                if (snap.empty) {
+                    messagesDiv.innerHTML = '<div style="color:#888; text-align:center; font-size:12px; margin-top:20px;">メッセージはまだありません。<br>挨拶して対戦を始めましょう！</div>';
+                    return;
+                }
+
+                let html = "";
+                snap.forEach(d => {
+                    const msg = d.data();
+                    const isMe = msg.uid === currentUser.uid;
+                    const align = isMe ? "flex-end" : "flex-start";
+                    const bg = isMe ? "#5c6bc0" : "#2a2a2d";
+                    const radius = isMe ? "12px 12px 0 12px" : "12px 12px 12px 0";
+
+                    const date = new Date(msg.createdAt);
+                    const timeStr = `${String(date.getHours()).padStart(2,'0')}:${String(date.getMinutes()).padStart(2,'0')}`;
+                    const safeText = (msg.text || "").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+                    const safePlayerName = (msg.playerName || "").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+                    html += `
+                        <div style="align-self: ${align}; max-width: 80%; display: flex; flex-direction: column;">
+                            <div style="font-size:10px; color:#888; margin-bottom:4px; ${isMe ? 'text-align:right;' : ''}">${safePlayerName}</div>
+                            <div style="display:flex; align-items:flex-end; gap:6px; flex-direction:${isMe ? 'row-reverse' : 'row'};">
+                                <div style="background:${bg}; padding:10px 14px; border-radius:${radius}; font-size:13px; color:#fff; word-break:break-all; box-shadow:0 2px 5px rgba(0,0,0,0.3);">
+                                    ${safeText}
+                                </div>
+                                <div style="font-size:9px; color:#555;">${timeStr}</div>
+                            </div>
+                        </div>
+                    `;
+                });
+                messagesDiv.innerHTML = html;
+
+                messagesDiv.scrollTop = messagesDiv.scrollHeight;
+            });
+        };
+
+        window.closeChatModal = function() {
+            document.getElementById('chat-modal').style.display = 'none';
+            if (currentChatUnsubscribe) {
+                currentChatUnsubscribe();
+                currentChatUnsubscribe = null;
+            }
+            currentChatMatchId = null;
+        };
+
+        window.sendChatMessage = async function() {
+            if (!currentChatMatchId || !currentUser) return;
+            const input = document.getElementById('chat-input');
+            const text = input.value.trim();
+            if (!text) return;
+
+            input.value = "";
+
+            try {
+                await addDoc(collection(db, "matches", currentChatMatchId, "messages"), {
+                    uid: currentUser.uid,
+                    playerName: currentChatMyName,
+                    text: text,
+                    createdAt: Date.now()
+                });
+            } catch (e) {
+                console.error(e);
+                alert("送信に失敗しました");
+            }
+        };
+    </script>
+
+    <!-- ★ 勝敗報告用モーダル -->
+    <div id="report-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.85); z-index:3000; align-items:center; justify-content:center;">
+        <div style="background:#1c1c22; border:1px solid #444; border-radius:8px; width:400px; max-width:90%; padding:25px; box-shadow:0 10px 30px rgba(0,0,0,0.8);">
+            <h3 style="margin-top: 0; color: #bf94ff; margin-bottom: 20px; text-align:center;">📝 試合結果の報告</h3>
+            <p style="text-align:center; color:#aaa; font-size:12px; margin-bottom:20px;">あなたのスコアと、相手のスコアを正しく入力してください。</p>
+
+            <div style="display:flex; justify-content:space-around; align-items:center; margin-bottom:20px;">
+                <div style="text-align:center; flex:1;">
+                    <div id="report-my-name" style="font-weight:bold; color:#fff; font-size:14px; margin-bottom:10px; word-break:break-all;">あなた</div>
+                    <input type="number" id="report-my-score" min="0" value="0" style="width:60px; height:60px; font-size:24px; font-weight:bold; text-align:center; background:#0e0e10; border:2px solid #5c6bc0; color:#fff; border-radius:8px;">
+                </div>
+                <div style="font-size:20px; color:#555; font-weight:bold;">-</div>
+                <div style="text-align:center; flex:1;">
+                    <div id="report-opp-name" style="font-weight:bold; color:#aaa; font-size:14px; margin-bottom:10px; word-break:break-all;">対戦相手</div>
+                    <input type="number" id="report-opp-score" min="0" value="0" style="width:60px; height:60px; font-size:24px; font-weight:bold; text-align:center; background:#0e0e10; border:2px solid #444; color:#fff; border-radius:8px;">
+                </div>
+            </div>
+
+            <input type="hidden" id="report-match-id">
+            <input type="hidden" id="report-my-slot">
+            <input type="hidden" id="report-points-to-win">
+
+            <div id="report-status" style="color: #00e676; font-size: 12px; text-align: center; min-height: 16px; margin-bottom:15px;"></div>
+
+            <div style="display: flex; gap: 10px;">
+                <button onclick="document.getElementById('report-modal').style.display='none'" style="flex:1; background: transparent; border: 1px solid #555; color: #aaa; padding: 12px; border-radius: 6px; cursor: pointer; font-weight:bold;">キャンセル</button>
+                <button id="btn-submit-report" onclick="window.submitReport()" style="flex:2; background: #5c6bc0; color: #fff; border: none; padding: 12px; font-size: 14px; font-weight: bold; border-radius: 6px; cursor: pointer; transition:0.2s;">報告を送信</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ★ 個別チャット用モーダル -->
+    <div id="chat-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.85); z-index:3500; align-items:center; justify-content:center;">
+        <div style="background:#1c1c22; border:1px solid #444; border-radius:8px; width:450px; max-width:95%; display:flex; flex-direction:column; height:550px; max-height:90vh; box-shadow:0 10px 30px rgba(0,0,0,0.8);">
+
+            <div style="padding:15px; border-bottom:1px solid #333; display:flex; justify-content:space-between; align-items:center; background:#2a2a2d; border-radius:8px 8px 0 0;">
+                <div style="font-weight:bold; color:#bf94ff; font-size:15px;">💬 <span id="chat-opp-name" style="color:#fff;">相手</span> とのチャット</div>
+                <button onclick="window.closeChatModal()" style="background:none; border:none; color:#aaa; font-size:24px; cursor:pointer; line-height:1;">×</button>
+            </div>
+
+            <div id="chat-messages" style="flex:1; padding:15px; overflow-y:auto; display:flex; flex-direction:column; gap:12px; background:#0e0e10;">
+                <!-- チャットの吹き出しがここに生成される -->
+            </div>
+
+            <div style="padding:15px; border-top:1px solid #333; display:flex; gap:10px; background:#1c1c22; border-radius:0 0 8px 8px;">
+                <input type="text" id="chat-input" placeholder="メッセージを入力..." style="flex:1; padding:12px; background:#000; border:1px solid #444; color:#fff; border-radius:6px; outline:none; font-size:13px;" onkeypress="if(event.key==='Enter') window.sendChatMessage()">
+                <button onclick="window.sendChatMessage()" style="background:linear-gradient(135deg, #9147ff, #772ce8); color:#fff; border:none; padding:0 20px; border-radius:6px; font-weight:bold; cursor:pointer; transition:0.2s;">送信</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="./js/miniPlayer.js"></script>
+</body>
+</html>

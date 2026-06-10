@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>ラウンド表示切替 サンプル</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #121212; color: #ccc; font-family: 'Segoe UI', sans-serif; padding: 20px; }
+h1 { font-size: 18px; color: #fff; margin-bottom: 30px; }
+h2 { font-size: 14px; color: #9147ff; margin-bottom: 10px; border-bottom: 1px solid #333; padding-bottom: 6px; }
+.section { margin-bottom: 40px; padding: 16px; background: #1a1a1e; border-radius: 8px; border: 1px solid #333; }
+
+/* ===== ブラケット模擬 ===== */
+.bracket-mock { display: flex; gap: 24px; overflow-x: auto; padding: 10px 0; min-height: 200px; }
+.round-col { display: flex; flex-direction: column; gap: 12px; min-width: 160px; }
+.round-col.hidden { display: none; }
+.round-header { font-size: 11px; color: #888; text-align: center; margin-bottom: 4px; }
+.mock-card { width: 160px; height: 60px; background: #1e1e1e; border: 1px solid #444; border-radius: 4px; display: flex; flex-direction: column; justify-content: center; padding: 6px 10px; font-size: 11px; }
+.mock-card .name { color: #ccc; }
+.mock-card .score { color: #888; font-size: 10px; }
+
+/* ========================================
+   方式A: ラウンドタブ
+   ======================================== */
+.round-tabs { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; padding: 6px 0; }
+.round-tabs .rt-btn {
+    padding: 4px 12px; border-radius: 4px; border: 1px solid #444;
+    background: #222; color: #888; font-size: 11px; cursor: pointer;
+    transition: all 0.15s; user-select: none;
+}
+.round-tabs .rt-btn:hover { background: #333; color: #ccc; border-color: #666; }
+.round-tabs .rt-btn.active { background: #9147ff33; color: #bf94ff; border-color: #9147ff; }
+.round-tabs .rt-btn.in-range { background: #9147ff15; color: #a070d0; border-color: #6a3aaa; }
+.round-tabs .rt-all {
+    padding: 4px 10px; border-radius: 4px; border: 1px solid #555;
+    background: #2a2a2a; color: #aaa; font-size: 11px; cursor: pointer;
+    margin-right: 8px;
+}
+.round-tabs .rt-all.active { background: #4caf5033; color: #66bb6a; border-color: #4caf50; }
+.round-tabs .rt-hint { font-size: 10px; color: #555; margin-left: 8px; }
+
+/* ========================================
+   方式B: ドロップダウン即時
+   ======================================== */
+.dd-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
+.dd-row label { font-size: 11px; color: #888; }
+.dd-row select {
+    background: #222; color: #ccc; border: 1px solid #555; border-radius: 4px;
+    padding: 4px 8px; font-size: 12px; cursor: pointer;
+}
+.dd-row .dd-reset {
+    padding: 4px 10px; border-radius: 4px; border: 1px solid #555;
+    background: #2a2a2a; color: #aaa; font-size: 11px; cursor: pointer;
+}
+.dd-row .dd-reset:hover { background: #333; }
+
+/* ========================================
+   方式C: スライダー
+   ======================================== */
+.slider-row { display: flex; align-items: center; gap: 12px; padding: 6px 0; }
+.slider-container { position: relative; flex: 1; height: 32px; }
+.slider-track { position: absolute; top: 14px; left: 0; right: 0; height: 4px; background: #333; border-radius: 2px; }
+.slider-fill { position: absolute; top: 14px; height: 4px; background: #9147ff; border-radius: 2px; }
+.slider-labels { display: flex; justify-content: space-between; position: absolute; bottom: 0; left: 0; right: 0; }
+.slider-labels span { font-size: 9px; color: #555; }
+.slider-container input[type="range"] {
+    position: absolute; top: 6px; width: 100%; height: 20px;
+    -webkit-appearance: none; appearance: none; background: transparent;
+    pointer-events: none; z-index: 2;
+}
+.slider-container input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%;
+    background: #9147ff; border: 2px solid #fff; cursor: pointer; pointer-events: auto;
+}
+.slider-label { font-size: 12px; color: #ccc; min-width: 120px; text-align: center; }
+.slider-reset {
+    padding: 4px 10px; border-radius: 4px; border: 1px solid #555;
+    background: #2a2a2a; color: #aaa; font-size: 11px; cursor: pointer;
+}
+</style>
+</head>
+<body>
+
+<h1>ラウンド表示切替 UI サンプル比較</h1>
+
+<!-- ========================================
+     方式A: ラウンドタブ
+     ======================================== -->
+<div class="section" id="section-a">
+    <h2>方式A: ラウンドタブ（クリックで選択 / Shift+クリックで範囲）</h2>
+    <div class="round-tabs" id="tabs-a">
+        <button class="rt-all active" onclick="tabsReset('a')">全</button>
+    </div>
+    <div class="bracket-mock" id="bracket-a"></div>
+</div>
+
+<!-- ========================================
+     方式B: ドロップダウン即時
+     ======================================== -->
+<div class="section" id="section-b">
+    <h2>方式B: ドロップダウン即時変更</h2>
+    <div class="dd-row">
+        <label>表示:</label>
+        <select id="dd-from"></select>
+        <label>〜</label>
+        <select id="dd-to"></select>
+        <button class="dd-reset" onclick="ddReset()">全表示</button>
+    </div>
+    <div class="bracket-mock" id="bracket-b"></div>
+</div>
+
+<!-- ========================================
+     方式C: スライダー
+     ======================================== -->
+<div class="section" id="section-c">
+    <h2>方式C: レンジスライダー</h2>
+    <div class="slider-row">
+        <div class="slider-container" id="slider-container">
+            <div class="slider-track"></div>
+            <div class="slider-fill" id="slider-fill"></div>
+            <input type="range" id="slider-start" min="0" max="5" value="0">
+            <input type="range" id="slider-end" min="0" max="5" value="5">
+            <div class="slider-labels" id="slider-labels"></div>
+        </div>
+        <div class="slider-label" id="slider-label">全ラウンド表示</div>
+        <button class="slider-reset" onclick="sliderReset()">全表示</button>
+    </div>
+    <div class="bracket-mock" id="bracket-c"></div>
+</div>
+
+<script>
+// ==========================================
+// 共通: ラウンドデータ
+// ==========================================
+const ROUNDS = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6'];
+const PLAYERS = [
+    ['Player1', 'Player2'], ['Player3', 'Player4'], ['Player5', 'Player6'], ['Player7', 'Player8'],
+    ['Wait...', 'Wait...'], ['Wait...', 'Wait...'],
+    ['Wait...', 'Wait...'], ['Wait...', 'Wait...'],
+    ['Wait...', 'Wait...'], ['Wait...', 'Wait...'],
+    ['Wait...', 'Wait...'], ['Wait...', 'Wait...'],
+];
+
+function buildBracket(containerId, visibleRounds) {
+    const container = document.getElementById(containerId);
+    container.innerHTML = '';
+    ROUNDS.forEach((r, i) => {
+        const col = document.createElement('div');
+        col.className = 'round-col' + (visibleRounds.includes(i) ? '' : ' hidden');
+
+        const header = document.createElement('div');
+        header.className = 'round-header';
+        header.textContent = `Winners ${r}`;
+        col.appendChild(header);
+
+        const count = Math.max(1, Math.floor(8 / Math.pow(2, i)));
+        for (let j = 0; j < count; j++) {
+            const card = document.createElement('div');
+            card.className = 'mock-card';
+            const pIdx = i * 2 + j;
+            const p = PLAYERS[pIdx] || ['Wait...', 'Wait...'];
+            card.innerHTML = `<div class="name">${p[0]}</div><div class="score">0</div><div class="name">${p[1]}</div><div class="score">0</div>`;
+            col.appendChild(card);
+        }
+        container.appendChild(col);
+    });
+}
+
+function allIndices() { return ROUNDS.map((_, i) => i); }
+
+// ==========================================
+// 方式A: ラウンドタブ
+// ==========================================
+let tabsAnchor = null; // Shift+クリック用の起点
+let tabsSelection = new Set(); // 選択中のラウンドインデックス
+
+function initTabs() {
+    const container = document.getElementById('tabs-a');
+    // 「全」ボタンは既にHTML内にある
+    ROUNDS.forEach((r, i) => {
+        const btn = document.createElement('button');
+        btn.className = 'rt-btn';
+        btn.textContent = r;
+        btn.dataset.idx = i;
+        btn.onclick = (e) => tabClick(i, e.shiftKey);
+        container.appendChild(btn);
+    });
+    // ヒント
+    const hint = document.createElement('span');
+    hint.className = 'rt-hint';
+    hint.textContent = 'Shift+クリックで範囲選択';
+    container.appendChild(hint);
+
+    buildBracket('bracket-a', allIndices());
+}
+
+function tabClick(idx, isShift) {
+    if (isShift && tabsAnchor !== null) {
+        // 範囲選択
+        const from = Math.min(tabsAnchor, idx);
+        const to = Math.max(tabsAnchor, idx);
+        tabsSelection.clear();
+        for (let i = from; i <= to; i++) tabsSelection.add(i);
+    } else {
+        // 単体トグル
+        if (tabsSelection.size === 1 && tabsSelection.has(idx)) {
+            // 同じものをクリック → 全表示に戻す
+            tabsSelection.clear();
+        } else {
+            tabsSelection.clear();
+            tabsSelection.add(idx);
+        }
+        tabsAnchor = idx;
+    }
+    updateTabsUI();
+}
+
+function tabsReset(id) {
+    tabsSelection.clear();
+    tabsAnchor = null;
+    updateTabsUI();
+}
+
+function updateTabsUI() {
+    const allBtn = document.querySelector('#tabs-a .rt-all');
+    const isAll = tabsSelection.size === 0;
+    allBtn.classList.toggle('active', isAll);
+
+    document.querySelectorAll('#tabs-a .rt-btn').forEach(btn => {
+        const idx = parseInt(btn.dataset.idx);
+        const isActive = tabsSelection.has(idx);
+        btn.classList.toggle('active', isActive);
+        // 範囲内表示
+        if (tabsSelection.size > 1) {
+            const minSel = Math.min(...tabsSelection);
+            const maxSel = Math.max(...tabsSelection);
+            btn.classList.toggle('in-range', idx >= minSel && idx <= maxSel);
+        } else {
+            btn.classList.remove('in-range');
+        }
+    });
+
+    const visible = isAll ? allIndices() : [...tabsSelection];
+    buildBracket('bracket-a', visible);
+}
+
+// ==========================================
+// 方式B: ドロップダウン
+// ==========================================
+function initDropdown() {
+    const selFrom = document.getElementById('dd-from');
+    const selTo = document.getElementById('dd-to');
+
+    ROUNDS.forEach((r, i) => {
+        selFrom.add(new Option(`Winners ${r}`, i));
+        selTo.add(new Option(`Winners ${r}`, i));
+    });
+    selFrom.value = 0;
+    selTo.value = ROUNDS.length - 1;
+
+    const onChange = () => {
+        let f = parseInt(selFrom.value), t = parseInt(selTo.value);
+        if (f > t) { [f, t] = [t, f]; selFrom.value = f; selTo.value = t; }
+        const visible = [];
+        for (let i = f; i <= t; i++) visible.push(i);
+        buildBracket('bracket-b', visible);
+    };
+    selFrom.onchange = onChange;
+    selTo.onchange = onChange;
+
+    buildBracket('bracket-b', allIndices());
+}
+
+function ddReset() {
+    document.getElementById('dd-from').value = 0;
+    document.getElementById('dd-to').value = ROUNDS.length - 1;
+    buildBracket('bracket-b', allIndices());
+}
+
+// ==========================================
+// 方式C: スライダー
+// ==========================================
+function initSlider() {
+    const sliderStart = document.getElementById('slider-start');
+    const sliderEnd = document.getElementById('slider-end');
+    const fill = document.getElementById('slider-fill');
+    const label = document.getElementById('slider-label');
+    const labelsContainer = document.getElementById('slider-labels');
+
+    sliderStart.max = ROUNDS.length - 1;
+    sliderEnd.max = ROUNDS.length - 1;
+    sliderEnd.value = ROUNDS.length - 1;
+
+    // ラベル
+    labelsContainer.innerHTML = ROUNDS.map(r => `<span>${r}</span>`).join('');
+
+    const update = () => {
+        let s = parseInt(sliderStart.value), e = parseInt(sliderEnd.value);
+        if (s > e) { [s, e] = [e, s]; sliderStart.value = s; sliderEnd.value = e; }
+
+        // fill位置
+        const pctS = (s / (ROUNDS.length - 1)) * 100;
+        const pctE = (e / (ROUNDS.length - 1)) * 100;
+        fill.style.left = pctS + '%';
+        fill.style.width = (pctE - pctS) + '%';
+
+        // ラベル
+        if (s === 0 && e === ROUNDS.length - 1) {
+            label.textContent = '全ラウンド表示';
+        } else {
+            label.textContent = `${ROUNDS[s]} 〜 ${ROUNDS[e]}`;
+        }
+
+        const visible = [];
+        for (let i = s; i <= e; i++) visible.push(i);
+        buildBracket('bracket-c', visible);
+    };
+
+    sliderStart.oninput = update;
+    sliderEnd.oninput = update;
+
+    update();
+    buildBracket('bracket-c', allIndices());
+}
+
+function sliderReset() {
+    document.getElementById('slider-start').value = 0;
+    document.getElementById('slider-end').value = ROUNDS.length - 1;
+    document.getElementById('slider-start').dispatchEvent(new Event('input'));
+}
+
+// ==========================================
+// 初期化
+// ==========================================
+initTabs();
+initDropdown();
+initSlider();
+</script>
+</body>
+</html>

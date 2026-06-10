@@ -1,0 +1,1661 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>RAYVIS Admin - Restore</title>
+    <link rel="icon" type="image/png" href="./rayvis_logo_icon.png">
+    <link rel="stylesheet" href="admin.css?v=20251214_fix_layout_v2">
+    <link rel="stylesheet" href="./matte.css">
+</head>
+<body>
+    <div id="mode-selector">
+        <h1 style="margin-bottom:40px;">RAYVIS Admin</h1>
+        <div class="mode-card-container">
+            <div class="mode-card" onclick="selectMode('br')" style="display:none">
+                <div class="mode-icon">🔫</div>
+                <div>バトロワ形式</div>
+            </div>
+            <div class="mode-card" onclick="selectMode('tourney')">
+                <div class="mode-icon">🏆</div>
+                <div>トーナメント形式</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="static-bg">
+        <iframe id="bg-iframe" class="bg-iframe" src="about:blank" allow="autoplay; fullscreen" frameborder="0"></iframe>
+        <video id="bg-video" autoplay loop muted playsinline></video>
+        <div id="bg-image-blur"></div>
+        <div id="bg-image"></div>
+        <div id="bg-overlay"></div>
+    </div>
+
+    <div id="view-tourney" class="view-container">
+        <div class="header">
+    <h2>🏆 RAYVIS - Tournament</h2>
+    
+    <div class="desktop-controls-group">
+        <div class="visibility-controls">
+            <span class="vis-label">視聴者公開:</span>
+            <label class="toggle-label-vis"><input type="checkbox" id="check-tourney"> 🏆 トナメ</label>
+            <label class="toggle-label-vis" style="display:none"><input type="checkbox" id="check-br"> 🔫 バトロワ</label>
+            <button class="btn-apply" onclick="applyVisibility('tourney')">適用</button>
+        </div>
+        </div>
+
+    <div style="display:flex; align-items:center; gap:10px;">
+        <!-- ⚠️ 要対応ナビゲーション (該当セルがある時だけ表示) -->
+        <div id="attn-nav-widget" class="attn-nav-widget" title="対応が必要な試合セル">
+            <button type="button" class="attn-list-toggle" id="attn-nav-toggle" title="一覧を表示 / クリックでドロップダウン" onclick="window.toggleAttentionList()">
+                <span>⚠️ 要対応</span>
+                <span class="attn-count" id="attn-nav-count">0</span>
+                <span class="attn-caret" id="attn-nav-caret">▾</span>
+            </button>
+            <button type="button" id="attn-nav-prev" title="前の要対応セルへ" onclick="window.gotoAttention(-1)">‹</button>
+            <button type="button" id="attn-nav-next" title="次の要対応セルへ" onclick="window.gotoAttention(1)">›</button>
+
+            <!-- 一覧ドロップダウン (クリックで開閉) -->
+            <div id="attn-list-dropdown" class="attn-list-dropdown">
+                <div class="attn-list-head">
+                    <span>現在警告のあるセル</span>
+                    <button type="button" onclick="window.toggleAttentionList(false)" title="閉じる">×</button>
+                </div>
+                <div id="attn-list-body" class="attn-list-body">
+                    <!-- JS で動的生成 -->
+                </div>
+            </div>
+        </div>
+        <a class="btn-sub" id="link-viewer-page" href="#" onclick="return rvNavGuard(event)" style="white-space:nowrap; background:#9147ff; color:#fff; border-color:#9147ff; text-decoration:none; display:inline-flex; align-items:center; justify-content:center;" title="視聴者ページ(トーナメント表)を開きます。右クリックで新しいタブでも開けます">📺 視聴者ページ</a>
+        <a class="btn-sub" id="link-tourney-settings" href="#" onclick="return rvNavGuard(event)" style="white-space:nowrap; text-decoration:none; display:inline-flex; align-items:center; justify-content:center;" title="大会情報を編集。右クリックで新しいタブでも開けます">⚙️ 大会設定</a>
+        <button class="btn-sub" onclick="openModeratorModal()" style="white-space:nowrap;" title="モデレーター (副管理者) の管理">🛡️ モデレーター</button>
+        <button class="btn-sub" onclick="openBgModal()" style="white-space:nowrap;">🎨 デザイン</button>
+
+        <button class="mode-switch" onclick="location.reload()">モード切替</button>
+    </div>
+</div>
+        
+        <div class="seed-tabs" id="seed-tab-container">
+            <button class="add-seed-btn" onclick="addNewSeed()">＋ グループ追加</button>
+        </div>
+
+        <div class="seed-info-wrapper">
+            <button id="seed-info-btn" onclick="document.getElementById('seed-info-content').classList.toggle('open')">▼ 設定確認</button>
+            <div id="seed-info-content">
+                <div class="info-item"><span class="info-label">人数:</span><span id="info-count" class="info-val">-</span></div>
+                <div class="info-item"><span class="info-label">形式:</span><span id="info-type" class="info-val">-</span></div>
+                <div class="info-item"><span class="info-label">勝利条件:</span><span id="info-rule" class="info-val">-</span></div>
+            </div>
+        </div>
+
+        <div class="tourney-controls">
+            <div class="control-section">
+                <button id="current-seed-label" class="seed-title-btn" onclick="window.renameCurrentSeed()">-</button>
+                
+                <div class="control-group">
+                    <span>参加人数:</span>
+                    <input type="number" id="player-count" value="8" min="2" class="num-input">
+                </div>
+                <div class="control-group">
+                    <select id="bracket-type-select" style="background:#000; color:#fff; border:1px solid #444; padding:4px; border-radius:3px;">
+                        <option value="DOUBLE">ダブルエリミネーション</option>
+                        <option value="SINGLE">シングルエリミネーション</option>
+                        <option value="SWISS">スイスドロー式</option>
+                    </select>
+                </div>
+
+               
+
+                <div class="control-group">
+                    <span>勝利条件:</span>
+                    <input type="number" id="points-to-win" value="2" min="1" class="num-input">
+                    <span>本</span>
+                    <button class="btn-sub" onclick="updatePointsSetting()">変更</button>
+                </div>
+
+                
+                
+
+                <button class="btn-main" id="create-tree-btn" onclick="generateBracket()">ツリー作成</button>
+ 
+                <div style="display:flex; gap:5px; margin-left:15px; border-left:1px solid #444; padding-left:15px;">
+                    <button id="btn-undo" class="btn-sub" onclick="window.undo()" title="元に戻す (Ctrl+Z)" disabled style="opacity:0.3; width:36px; padding:0;">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"></path><path d="M21 17a9 9 0 00-9-9 9 9 0 00-6 2.3L3 13"></path></svg>
+                    </button>
+                    <button id="btn-redo" class="btn-sub" onclick="window.redo()" title="やり直す (Ctrl+Y)" disabled style="opacity:0.3; width:36px; padding:0;">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7v6h-6"></path><path d="M3 17a9 9 0 019-9 9 9 0 016 2.3l3 2.7"></path></svg>
+                    </button>
+                </div>
+
+                <button class="btn-sub" onclick="window.shuffleSeeds()" title="現在入力されている名前リストを、強さ順（1位vs最下位...）になるように並び替えます" style="margin-left:10px;">
+                    ⚡ シードシャッフル
+                </button>
+
+                <button class="btn-sub" onclick="importFromDiscord()" style="margin-left:10px; border-color:#5865F2; color:#5865F2;">
+                    🤖 Discord取り込み
+                </button>
+
+                <button class="btn-sub" onclick="openEntryManageModal()" style="margin-left:10px; border-color:#00e676; color:#00e676; font-weight:bold;">
+                    👥 参加者(エントリー)管理
+                </button>
+
+                <button class="btn-sub" onclick="window.sendAnnouncement()" style="margin-left:10px; border-color:#ff0055; color:#ff0055; font-weight:bold; box-shadow:0 0 8px rgba(255,0,85,0.2);">
+                    📢 全体アナウンス
+                </button>
+
+                <div id="sync-controls" style="display:none; align-items:center; gap:10px; margin-left:15px; padding-left:15px; border-left:1px solid #444;">
+                    <div style="display:flex; flex-direction:column;">
+                        <span style="font-size:10px; color:#00e676; font-weight:bold;">● 連携中</span>
+                        <span id="sync-service-name" style="font-size:10px; color:#aaa;">Start.gg</span>
+                    </div>
+                    
+                    
+                    <button class="btn-sub" onclick="window.executeImport(true)" title="今すぐ手動で更新">
+                        更新
+                    </button>
+                </div>
+
+
+                <div class="mobile-controls">
+                    <div style="width:1px; height:20px; background:#444; margin:0 10px;"></div>
+                    
+                    <label class="toggle-label-vis">
+                        <input type="checkbox" id="check-tourney-m" onchange="applyVisibility('tourney')"> 🏆
+                    </label>
+                    
+                    <label class="toggle-label-vis" style="display:none">
+                        <input type="checkbox" id="check-br-m"> 🔫
+                    </label>
+                    
+                    <button class="btn-apply" onclick="applyVisibility('tourney')" style="display:none">公開</button>
+                    
+                    
+                </div>
+                
+                <button id="btn-publish-all" onclick="window.publishAllMatches()" class="cloud-unsynced" title="変更を一斉公開">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 5.5-5.5 5.5 5.5 0 0 0-5.5-4.5z"></path>
+                        <polyline points="16 16 12 12 8 16"></polyline>
+                        <line x1="12" y1="12" x2="12" y2="21"></line>
+                    </svg>
+                    <span style="font-weight:900; font-size:12px;">ALL</span>
+                </button>
+                
+                <button id="btn-open-schedule" class="btn-sub" onclick="window.toggleScheduleModal()" title="タイムスケジュール" style="margin-left:15px; padding:8px 12px; display:flex; align-items:center; justify-content:center;">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                        <line x1="16" y1="2" x2="16" y2="6"></line>
+                        <line x1="8" y1="2" x2="8" y2="6"></line>
+                        <line x1="3" y1="10" x2="21" y2="10"></line>
+                    </svg>
+                </button>
+
+
+                 <div id="swiss-controls" style="display:none; margin-left:10px; border-left:1px solid #444; padding-left:10px; align-items:center; gap:10px;">
+                    <span style="font-size:11px; color:#aaa;">Swiss:</span>
+                    <button class="btn-sub" onclick="window.generateNextSwissRound()" style="border-color:#00e676; color:#00e676;">＋ 次のラウンド作成</button>
+                    <button class="btn-sub" onclick="window.showStandings()" title="順位表">📊</button>
+                </div>
+
+                <input type="checkbox" id="vfx-toggle" onchange="toggleVfx(this)">
+                <label for="vfx-toggle" class="vfx-btn" title="演出ON/OFF"></label>
+
+                <button class="btn-sub" onclick="openImportModal()" style="margin-left:15px; border-color:#9147ff; color:#bf94ff;">📡 インポート</button>
+                <span id="loading-msg" style="display:none; font-size:12px; color:#bf94ff;">処理中...</span>
+            </div>
+
+            <div class="bracket-tabs">
+                <button id="tab-btn-winners" class="bracket-tab-btn active" onclick="switchBracketTab('WINNERS')">WINNERS</button>
+                <button id="tab-btn-losers" class="bracket-tab-btn" onclick="switchBracketTab('LOSERS')">LOSERS</button>
+                <button id="tab-btn-final" class="bracket-tab-btn" onclick="switchBracketTab('FINAL')">GRAND FINAL</button>
+                
+                <!-- ★ラウンド範囲ウィジェット -->
+                <div id="admin-round-widget" class="admin-round-widget" style="display:none;">
+                    <button class="rnw-arrow" id="adm-rnw-prev" title="前のラウンドへ">◀</button>
+                    <span class="rnw-range" id="adm-rnw-label">全ラウンド表示中</span>
+                    <button class="rnw-arrow" id="adm-rnw-next" title="次のラウンドへ">▶</button>
+                    <button class="rnw-change" id="adm-rnw-change" title="表示ラウンド選択">🎯 変更</button>
+                </div>
+
+            </div>
+
+            <div class="paint-tool-section" style="margin-left:auto;">
+                <span class="label-text">🖊️ 配信一括:</span>
+                <div style="position: relative;">
+                    <input type="text" id="paint-stream-input" class="text-input" placeholder="IDを入力" oninput="updatePaintCursor()">
+                    <button class="clear-input-btn" onclick="clearPaintInput()">×</button>
+                </div>
+                <label class="paint-safe-label"><input type="checkbox" id="paint-safe-mode"> 上書き防止</label>
+                <button id="btn-paint-on" class="btn-tool" onclick="activatePaintMode()">ON</button>
+                <button id="btn-eraser-on" class="btn-tool btn-eraser" onclick="activateEraserMode()">×</button>
+            </div>
+
+            <!-- スタイル一括ツール -->
+            <div class="paint-tool-section theme-paint-section">
+                <span class="label-text">🎨 スタイル一括:</span>
+                <div class="style-preset-groups" id="style-preset-groups">
+                    <!-- JSで動的生成 -->
+                </div>
+                <span id="style-selected-name" style="font-size:10px;color:#9aa;min-width:54px;max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="選択中のスタイル">未選択</span>
+                <button id="btn-theme-paint" class="btn-tool" onclick="activateThemePaintMode()">ON</button>
+            </div>
+
+            <button class="btn-danger" style="margin-left:10px;" onclick="deleteCurrentSeed()">削除</button>
+        </div>
+
+        <!-- ★ラウンド選択モーダル -->
+        <div id="admin-round-modal" class="round-select-overlay" onclick="if(event.target===this)window.closeAdminRoundModal()">
+            <div class="round-select-box">
+                <div class="round-select-title">🎯 表示ラウンド選択</div>
+                <div class="round-select-row">
+                    <div class="round-select-label">開始</div>
+                    <select class="round-select-sel" id="adm-round-from"></select>
+                </div>
+                <div class="round-select-row">
+                    <div class="round-select-label">終了</div>
+                    <select class="round-select-sel" id="adm-round-to"></select>
+                </div>
+                <div class="round-select-preview" id="adm-round-preview"></div>
+                <div class="round-select-actions">
+                    <button class="round-select-btn reset" onclick="window.resetAdminRound()">リセット</button>
+                    <button class="round-select-btn secondary" onclick="window.closeAdminRoundModal()">キャンセル</button>
+                    <button class="round-select-btn primary" onclick="window.applyAdminRound()">表示</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ★ラウンド範囲ドロップダウン＋検索ボタン（ツリー上部） -->
+        <div class="admin-tree-toolbar">
+            <div id="admin-round-dropdown" class="admin-round-dropdown" style="display:none;">
+                <button class="adm-dd-shift" id="adm-dd-shift-left" title="表示を左(前)へ1つずらす">◀</button>
+                <select id="adm-dd-from" class="adm-dd-sel" title="開始ラウンド"></select>
+                <span class="adm-dd-sep">〜</span>
+                <select id="adm-dd-to" class="adm-dd-sel" title="終了ラウンド"></select>
+                <button class="adm-dd-shift" id="adm-dd-shift-right" title="表示を右(次)へ1つずらす">▶</button>
+                <button class="adm-dd-reset" id="adm-dd-reset" title="全ラウンド表示">全表示</button>
+            </div>
+            <button class="adm-search-toggle" id="adm-search-toggle" onclick="window.toggleAdminSearch()">🔍 検索</button>
+        </div>
+
+        <!-- ★プレイヤー名前検索パネル -->
+        <div id="admin-search-panel" class="admin-search-panel">
+            <div class="ps-input-row">
+                <div class="ps-input-box">
+                    <span style="color:#888;">🔍</span>
+                    <input type="text" id="adm-ps-input" placeholder="プレイヤー名を入力..." autocomplete="off">
+                </div>
+                <span class="ps-hit-count" id="adm-ps-hit-count"></span>
+                <button class="ps-close-btn" onclick="window.closeAdminSearch()">✕</button>
+            </div>
+            <div class="ps-content" id="adm-ps-content">
+                <div class="ps-candidates" id="adm-ps-candidates"></div>
+            </div>
+        </div>
+
+        <div class="bracket-wrapper" id="bracket-wrapper">
+            <div id="bracket-tree" class="bracket-tree"></div>
+        </div>
+    </div>
+
+    <div id="view-br" class="view-container">
+        <div class="header">
+            <h2>🔫 RAYVIS - Battle Royale</h2>
+            <div class="desktop-controls-group">
+    <div class="visibility-controls">
+        <span class="vis-label">視聴者公開:</span>
+        <label class="toggle-label-vis">
+            <input type="checkbox" id="check-tourney-br" onchange="applyVisibility('br')"> 🏆 トナメ
+        </label>
+        <label class="toggle-label-vis" style="display:none">
+            <input type="checkbox" id="check-br-br"> 🔫 バトロワ
+        </label>
+        <button class="btn-apply" onclick="applyVisibility('br')" style="display:none">適用</button>
+    </div>
+    <button class="mode-switch" onclick="location.reload()">モード切替</button>
+</div>
+        </div>
+        <div class="br-container">
+            <div class="br-input-panel">
+                <select id="br-team"><option>Team A</option><option>Team B</option><option>Team C</option></select>
+                <input type="text" id="br-name" placeholder="名前" style="flex:1;">
+                <input type="text" id="br-ch" placeholder="TwitchID" style="width:120px;">
+                <button class="btn-main" onclick="addBR()">追加</button>
+            </div>
+            <div id="br-tabs" style="display:flex; gap:5px; margin-bottom:10px;"></div>
+            <div id="br-list"></div>
+        </div>
+    </div>
+
+    <div id="import-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); z-index:2000; align-items:center; justify-content:center;">
+        <div style="background:#1f1f23; padding:20px; border-radius:8px; border:1px solid #444; width:500px; max-width:90%;">
+            <h3 style="margin-top:0; color:#fff;">📡 RAYVIS Import</h3>
+            <div style="margin-bottom:15px;">
+                <label style="color:#aaa; font-size:12px;">サービス選択:</label>
+                <select id="import-service" style="width:100%; padding:8px; background:#000; color:#fff; border:1px solid #333; margin-top:5px;"><option value="startgg">Start.gg</option><option value="challonge">Challonge</option></select>
+            </div>
+            <div style="margin-bottom:15px;">
+                <label style="color:#aaa; font-size:12px;">API Key:</label>
+                <input type="password" id="import-api-key" placeholder="API Key" style="width:100%; padding:8px; background:#000; color:#fff; border:1px solid #333; margin-top:5px;">
+            </div>
+            <div style="margin-bottom:20px;">
+                <label style="color:#aaa; font-size:12px;">大会URL / ID:</label>
+                <input type="text" id="import-url" placeholder="url slug..." style="width:100%; padding:8px; background:#000; color:#fff; border:1px solid #333; margin-top:5px;">
+            </div>
+
+            <div style="margin-bottom:20px; padding:10px; background:rgba(145, 71, 255, 0.1); border:1px solid #9147ff; border-radius:4px;">
+            <label style="display:flex; align-items:center; gap:8px; cursor:pointer; color:#fff; font-weight:bold; font-size:12px;">
+                <input type="checkbox" id="modal-auto-sync">
+                <span>🔄 インポート成功後、60秒ごとに自動更新する</span>
+            </label>
+            <div style="margin-top:5px; font-size:10px; color:#aaa;">
+                ※ チェックを入れると、この設定で定期的にデータを取得し入力欄を上書きします。
+            </div>
+        </div>
+
+            <div style="display:flex; justify-content:flex-end; gap:10px;">
+                <button onclick="document.getElementById('import-modal').style.display='none'" style="background:#333; color:#ccc; border:none; padding:8px 16px; border-radius:4px; cursor:pointer;">キャンセル</button>
+                <button onclick="executeImport()" style="background:#9147ff; color:#fff; border:none; padding:8px 16px; border-radius:4px; cursor:pointer; font-weight:bold;">実行</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="schedule-modal">
+        <div style="padding:15px 20px; border-bottom:1px solid #333; display:flex; justify-content:space-between; align-items:center;">
+            <div style="display:flex; align-items:center; gap:12px;">
+                <button class="btn-icon-large" onclick="window.toggleTimeInput()" title="時間を追加">＋</button>
+                <h3 style="margin:0; color:#fff; font-size:16px;">Time Schedule</h3>
+            </div>
+            <button onclick="closeScheduleModal()" style="background:none; border:none; color:#aaa; font-size:24px; cursor:pointer;">×</button>
+        </div>
+        
+        <div id="schedule-input-area" class="schedule-input-row" style="display:none;">
+    
+    <div style="margin-right:15px; display:flex; flex-direction:column; gap:5px;">
+        <label style="font-size:10px; color:#aaa;">開催日:</label>
+        <input type="date" id="schedule-date-input" style="background:#111; color:#fff; border:1px solid #444; padding:8px; border-radius:4px; font-weight:bold;">
+    </div>
+    <div id="digital-picker-wrapper" style="display:flex; align-items:center;">
+        <div class="custom-time-picker">
+            <div class="picker-col">
+                <button class="picker-btn" onclick="window.adjustTime('h', 1)">▲</button>
+                <div id="picker-hour" class="picker-val">12</div>
+                <button class="picker-btn" onclick="window.adjustTime('h', -1)">▼</button>
+            </div>
+            <div class="picker-sep">:</div>
+            <div class="picker-col">
+                <button class="picker-btn" onclick="window.adjustTime('m', 1)">▲</button>
+                <div id="picker-min" class="picker-val">00</div>
+                <button class="picker-btn" onclick="window.adjustTime('m', -1)">▼</button>
+            </div>
+        </div>
+        <button class="btn-icon-large" onclick="window.switchPickerMode('analog')" title="アナログ時計" style="margin-left:10px; font-size:20px;">🕢</button>
+        <button class="btn-main" onclick="window.addScheduleGroup()" style="height:40px; margin-left:10px; flex-shrink:0;">追加</button>
+    </div>
+
+    <div id="analog-picker-wrapper" style="display:none; flex-direction:column; align-items:center; width:100%;">
+        <div class="analog-header">
+            <span id="analog-disp-h" class="analog-time-val active" onclick="window.setAnalogMode('h')">00</span>
+            <span class="analog-time-sep">:</span>
+            <span id="analog-disp-m" class="analog-time-val" onclick="window.setAnalogMode('m')">00</span>
+        </div>
+        
+        <div class="clock-face" id="clock-face">
+            <div class="clock-hand" id="clock-hand"></div>
+            <div id="clock-numbers"></div>
+        </div>
+
+        <div style="display:flex; gap:10px; margin-top:15px; width:100%;">
+            <button class="btn-sub" onclick="window.switchPickerMode('digital')" style="flex:1;">デジタル表記</button>
+            <button class="btn-main" onclick="window.addScheduleGroup()" style="flex:1;">追加</button>
+        </div>
+    </div>
+</div>
+
+        <div id="schedule-list-container" style="padding:20px; overflow-y:auto; flex:1;">
+            <div style="color:#666; text-align:center; padding:30px;">
+                タイムスケジュールを追加してください
+            </div>
+        </div>
+
+        <div style="padding:15px 20px; border-top:1px solid #333; background:#18181b;">
+            <button onclick="closeScheduleModal()" style="width:100%; background:#333; color:#ccc; border:none; padding:12px; border-radius:4px; font-weight:bold; cursor:pointer;">閉じる</button>
+        </div>
+    </div>
+
+    <div id="bg-settings-modal" class="matte-ui" onclick="if(event.target===this) closeBgModal()" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); z-index:2000; align-items:center; justify-content:center;">
+    <div style="background:#1f1f23; border-radius:8px; border:1px solid #444; width:500px; max-width:95%; max-height:90vh; display:flex; flex-direction:column;">
+        
+        <div style="padding:15px 20px; border-bottom:1px solid #333;">
+            <h3 style="margin:0; color:#fff; font-size:16px;">🎨 デザイン設定</h3>
+        </div>
+        
+        <div style="padding:20px; overflow-y:auto; flex:1;">
+            
+            <div>
+                <label style="color:#aaa; font-size:12px; font-weight:bold;">🖼️ 表示モード:</label>
+                <select id="bg-fit-select" style="width:100%; padding:8px; background:#000; color:#fff; border:1px solid #333; margin-top:5px; border-radius:4px;">
+                    <option value="cover">画面を埋める (トリミングあり・黒帯なし)</option>
+                    <option value="contain">全体を表示 (トリミングなし・黒帯あり)</option>
+                </select>
+            </div>
+
+            <div style="margin-top:15px; padding:10px; background:rgba(145, 71, 255, 0.1); border:1px solid #9147ff; border-radius:4px;">
+                <label style="color:#bf94ff; font-size:12px; font-weight:bold;">🖼️ 背景設定:</label>
+                <div style="font-size:10px; color:#ccc; margin-bottom:8px;">リストの上から順に再生されます。画像は指定した秒数で次へ、動画は終了後に次へ進みます。</div>
+
+                <div id="playlist-editor" class="playlist-container"></div>
+
+                <div style="display:flex; gap:5px; margin-top:5px; flex-wrap:wrap;">
+                    <button onclick="addPlaylistItem()" style="background:#333; border:1px solid #555; color:#fff; border-radius:4px; padding:6px 10px; font-size:11px; cursor:pointer;">＋ 行を追加</button>
+                    <input type="file" id="bg-file-picker" accept="image/*,video/mp4,video/webm" style="display:none" onchange="uploadBgFile(this)">
+                    <button onclick="document.getElementById('bg-file-picker').click()" style="background:#333; border:1px solid #555; color:#fff; border-radius:4px; padding:6px 10px; font-size:11px; cursor:pointer;">📁 ファイル追加</button>
+                    <button onclick="toggleBulkImport()" style="background:#333; border:1px solid #555; color:#bf94ff; border-radius:4px; padding:6px 10px; font-size:11px; margin-left:auto; cursor:pointer;">📝 一括貼付</button>
+                    <button onclick="clearPlaylist()" style="background:#333; border:1px solid #555; color:#e91916; border-radius:4px; padding:6px 10px; font-size:11px; cursor:pointer;">🗑️ 全クリア</button>
+                </div>
+
+                <div id="bulk-import-area" style="display:none; margin-top:10px; padding:10px; background:#2a2a2a; border-radius:4px;">
+                    <textarea id="bulk-import-text" style="width:100%; height:80px; background:#000; color:#fff; border:1px solid #444; font-size:11px; padding:5px; resize:vertical;"></textarea>
+                    <div style="display:flex; justify-content:flex-end; gap:5px; margin-top:5px;">
+                        <button onclick="toggleBulkImport()" style="background:transparent; border:none; color:#aaa; font-size:11px; cursor:pointer;">キャンセル</button>
+                        <button onclick="executeBulkImport()" style="background:#00e676; border:none; color:#000; font-weight:bold; font-size:11px; padding:4px 10px; border-radius:3px; cursor:pointer;">取り込み</button>
+                    </div>
+                </div>
+                <div id="upload-status" style="font-size:11px; color:#00e676; margin-top:5px; min-height:16px;"></div>
+            </div>
+
+            <div style="margin-top:20px; border-top:1px dashed #444; padding-top:15px;">
+                <label style="color:#aaa; font-size:12px; font-weight:bold;">🏆 スポンサーロゴ (下部スクロール):</label>
+                <div style="font-size:10px; color:#777; margin-bottom:5px;">※ 登録した画像が画面下部を右から左へ流れます。高さは自動で揃います。</div>
+                
+                <div id="logo-list-editor" class="playlist-container" style="height: 120px;"></div>
+
+                <div style="display:flex; gap:5px; margin-top:5px; align-items:center;">
+                    <input type="file" id="logo-file-picker" accept="image/*" style="display:none" onchange="uploadLogoFile(this)">
+                    <button onclick="document.getElementById('logo-file-picker').click()" style="background:#333; border:1px solid #555; color:#fff; border-radius:4px; padding:6px 10px; font-size:11px; cursor:pointer;">📁 画像追加</button>
+                    
+                    <button onclick="addLogoItem()" style="background:#333; border:1px solid #555; color:#ccc; border-radius:4px; padding:6px 10px; font-size:11px; cursor:pointer;">＋ URL行追加</button>
+                    
+                    <button onclick="clearLogoList()" style="background:#333; border:1px solid #555; color:#e91916; border-radius:4px; padding:6px 10px; font-size:11px; margin-left:auto; cursor:pointer;">🗑️ 全クリア</button>
+                </div>
+                <div id="logo-upload-status" style="font-size:10px; color:#00e676; margin-top:5px; min-height:16px;"></div>
+
+
+
+
+
+                <div id="obs-ticker-container" class="obs-setting-box">
+                    <div style="display:flex; align-items:center;">
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="keep-ticker-check" onchange="updateTickerUI()">
+                            <span class="slider"></span>
+                        </label>
+                        <span id="obs-status-label" class="obs-status-text">OFF: OBS時は消す (通常)</span>
+                    </div>
+                    
+                    <p style="font-size:10px; color:#aaa; margin:8px 0 0 0; line-height:1.4;">
+                        ※ ONにすると、背景透過(OBS)モードでも下部のロゴだけは表示され続けます。<br>
+                        (ロゴを目立たせたい場合はON推奨)
+                    </p>
+                </div>
+
+
+                
+                
+            </div>
+
+            <div style="margin-top:20px; padding-top:15px; border-top:1px solid #333;">
+                <label style="color:#aaa; font-size:12px; font-weight:bold;">🖍️ 文字色カスタム:</label>
+                <div style="display:flex; justify-content:space-between; margin-top:10px; gap:10px;">
+                    <div style="flex:1; text-align:center;"><div style="font-size:11px; color:#fff;">Winners</div><input type="color" id="color-winners" value="#ffffff"></div>
+                    <div style="flex:1; text-align:center;"><div style="font-size:11px; color:#fff;">Losers</div><input type="color" id="color-losers" value="#448aff"></div>
+                    <div style="flex:1; text-align:center;"><div style="font-size:11px; color:#fff;">G.Final</div><input type="color" id="color-final" value="#ff2a2a"></div>
+                </div>
+            </div>
+            <!-- ★セルテンプレート設定 -->
+            <div style="margin-top:20px; padding-top:15px; border-top:1px solid #333;">
+                <label style="color:#aaa; font-size:12px; font-weight:bold;">💠 セルの形状 (全体):</label>
+                <div style="font-size:10px; color:#777; margin-bottom:5px;">※すべての試合カードの形を一括で変更します</div>
+                <select id="global-cell-shape" style="width:100%; padding:8px; background:#000; color:#fff; border:1px solid #333; border-radius:4px;">
+                    <option value="default">デフォルト (少し角丸)</option>
+                    <option value="round">カプセル (完全な角丸)</option>
+                    <option value="slanted">スラント (斜め切り)</option>
+                    <option value="hexagon">ヘキサゴン (六角形)</option>
+                    <option value="cloud">クラウド (もこもこ)</option>
+                </select>
+            </div>
+
+            <!-- ★枠線モード (全体) -->
+            <div style="margin-top:20px; padding-top:15px; border-top:1px solid #333;">
+                <label style="color:#aaa; font-size:12px; font-weight:bold;">🔲 セル枠線 (全体):</label>
+                <div style="font-size:10px; color:#777; margin-bottom:5px;">※ 個別セルの枠線は試合セルを右クリックして変更できます (個別設定は全体設定より優先)</div>
+                <select id="global-frame-mode" style="width:100%; padding:8px; background:#000; color:#fff; border:1px solid #333; border-radius:4px;">
+                    <option value="bordered">枠あり (改善版グラデ枠 + 内側ハイライト + ソフトグロー)</option>
+                    <option value="none">枠なし (テキストのみ浮遊・LIVE/GRAND FINAL は派手な演出のまま)</option>
+                </select>
+            </div>
+
+            <!-- ★接続線スタイル (全体) -->
+            <div style="margin-top:20px; padding-top:15px; border-top:1px solid #333;">
+                <label style="color:#aaa; font-size:12px; font-weight:bold;">🔗 接続線スタイル:</label>
+                <div style="font-size:10px; color:#777; margin-bottom:5px;">※ ブラケット上のセル同士をつなぐ線の見た目</div>
+                <select id="global-connector-style" style="width:100%; padding:8px; background:#000; color:#fff; border:1px solid #333; border-radius:4px;">
+                    <option value="default">標準 (半透明白)</option>
+                    <option value="rainbow">レインボー (虹グラデ + ダッシュ流れ)</option>
+                    <option value="energy">エナジー (シアン/マゼンタ + グロー)</option>
+                    <option value="neon">ネオン (パープル + パルス)</option>
+                    <option value="minimal">ミニマル (極細白)</option>
+                    <option value="thick">太線 (はっきり白)</option>
+                </select>
+            </div>
+
+            <div style="margin-top:20px; padding-top:15px; border-top:1px solid #333;">
+                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+                    <label style="color:#aaa; font-size:12px; font-weight:bold;">✨ セルテンプレート:</label>
+                    <button id="ctp-seed-btn" onclick="window.cellTplUI.seedPresets()" style="padding:3px 10px; background:transparent; border:1px solid #555; border-radius:4px; color:#888; font-size:10px; cursor:pointer;" title="プリセットをFirestoreに初期投入">📦 プリセット投入</button>
+                </div>
+                <div style="font-size:10px; color:#777; margin-bottom:10px;">アニメーション付きテンプレートを選択できます</div>
+
+                <!-- テンプレート選択グリッド -->
+                <div id="cell-template-grid" style="display:grid; grid-template-columns:repeat(2, 1fr); gap:8px;">
+                    <!-- JS側で動的生成 -->
+                </div>
+
+                <!-- プレビュー -->
+                <div style="margin-top:10px; padding:12px; background:#0e0e10; border:1px dashed #333; border-radius:6px;">
+                    <div style="display:flex; justify-content:center;">
+                        <div id="ctp-preview-card" style="width:200px; height:70px; border-radius:6px; display:flex; flex-direction:column; justify-content:center; padding:0 10px; font-size:11px; background:#1a1a1d; border:1px solid #444;">
+                            <div class="ctp-pr" style="display:flex; justify-content:space-between; padding:2px 0;">
+                                <span id="ctp-pv-p1" style="color:#ccc;">Player 1</span>
+                                <span id="ctp-pv-s1" style="color:#888;">0</span>
+                            </div>
+                            <div id="ctp-pv-div" style="height:1px; margin:2px 0; background:#2a2a2d;"></div>
+                            <div class="ctp-pr" style="display:flex; justify-content:space-between; padding:2px 0;">
+                                <span id="ctp-pv-p2" style="color:#00e676;">Player 2</span>
+                                <span id="ctp-pv-s2" style="color:#00e676;">3</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="ctp-anim-badge" style="text-align:center; margin-top:6px; font-size:9px; color:#666;"></div>
+                </div>
+
+                <!-- 色カスタマイズ（折りたたみ） -->
+                <button id="ctp-toggle-colors" onclick="window.cellTplUI.toggleColors()" style="margin-top:8px; padding:4px 10px; background:transparent; border:1px solid #444; border-radius:4px; color:#888; font-size:10px; cursor:pointer; width:100%;">
+                    🎨 色をカスタマイズ ▾
+                </button>
+                <div id="ctp-color-grid" style="display:none; grid-template-columns:1fr 1fr; gap:6px; margin-top:8px; padding:10px; background:#1a1a1d; border:1px solid #333; border-radius:6px;">
+                    <!-- JS側で動的生成 -->
+                </div>
+
+                <!-- 適用範囲設定 -->
+                <div style="margin-top:12px; padding:10px; background:#222; border-radius:4px;">
+                    <div style="font-size:11px; color:#ccc; margin-bottom:8px;">選択中のテンプレートを...</div>
+                    
+                    <!-- 適用モード選択 -->
+                    <div id="ctp-apply-mode" style="display:flex; gap:4px; margin-bottom:10px; flex-wrap:wrap;">
+                        <button onclick="window.cellTplUI.setApplyMode('all')" class="ctp-mode-btn active" data-mode="all" style="padding:4px 10px; background:#444; border:1px solid #666; border-radius:3px; color:#ccc; font-size:10px; cursor:pointer;">
+                            🌐 大会全体
+                        </button>
+                        <button onclick="window.cellTplUI.setApplyMode('round')" class="ctp-mode-btn" data-mode="round" style="padding:4px 10px; background:#222; border:1px solid #444; border-radius:3px; color:#888; font-size:10px; cursor:pointer;">
+                            📋 ラウンド指定
+                        </button>
+                        <button onclick="window.cellTplUI.setApplyMode('pick')" class="ctp-mode-btn" data-mode="pick" style="padding:4px 10px; background:#222; border:1px solid #444; border-radius:3px; color:#888; font-size:10px; cursor:pointer;">
+                            👆 セル選択
+                        </button>
+                    </div>
+                    
+                    <!-- ラウンド指定パネル -->
+                    <div id="ctp-round-panel" style="display:none; margin-bottom:10px; padding:8px; background:#1a1a1a; border-radius:4px; border:1px solid #333;">
+                        <div style="font-size:10px; color:#888; margin-bottom:6px;">適用ラウンドを選択:</div>
+                        <div id="ctp-round-chips" style="display:flex; flex-wrap:wrap; gap:4px;"></div>
+                    </div>
+                    
+                    <!-- セル選択パネル -->
+                    <div id="ctp-pick-panel" style="display:none; margin-bottom:10px; padding:8px; background:#1a1a1a; border-radius:4px; border:1px solid #333;">
+                        <div style="font-size:10px; color:#888; margin-bottom:4px;">
+                            ブラケット上のセルをクリックして選択 (複数可)
+                        </div>
+                        <div id="ctp-pick-count" style="font-size:11px; color:#bf94ff; font-weight:bold;">0 セル選択中</div>
+                        <button onclick="window.cellTplUI.clearPicks()" style="margin-top:4px; padding:2px 8px; background:transparent; border:1px solid #555; border-radius:3px; color:#888; font-size:9px; cursor:pointer;">選択解除</button>
+                    </div>
+                    
+                    <!-- 適用/リセットボタン -->
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <button onclick="window.cellTplUI.applyTemplate()" style="background:#333; border:1px solid #9147ff; color:#bf94ff; padding:6px 12px; border-radius:4px; font-size:11px; font-weight:bold; cursor:pointer;">
+                            🎨 適用
+                        </button>
+                        <button onclick="window.cellTplUI.resetTemplate()" style="background:#333; border:1px solid #e91916; color:#e91916; padding:6px 12px; border-radius:4px; font-size:11px; font-weight:bold; cursor:pointer;">
+                            🗑️ リセット
+                        </button>
+                    </div>
+                </div>
+                <div id="ctp-status" style="font-size:10px; color:#4caf50; margin-top:4px; min-height:16px; text-align:center;"></div>
+            </div>
+            
+            <div style="height:20px;"></div>
+        </div>
+
+        <div style="padding:15px 20px; border-top:1px solid #333; display:flex; justify-content:flex-end; gap:10px; background:#1f1f23; border-radius:0 0 8px 8px;">
+            <button onclick="closeBgModal()" style="background:#333; color:#ccc; border:none; padding:8px 16px; border-radius:4px; cursor:pointer;">キャンセル</button>
+            <button onclick="saveDesignSetting()" style="background:#00e676; color:#000; border:none; padding:8px 16px; border-radius:4px; font-weight:bold; cursor:pointer;">保存</button>
+        </div>
+    </div>
+</div>
+
+<!-- ★大会作成ウィザード (ステップモーダル) -->
+<div id="create-wizard-modal" class="cw-overlay matte-ui">
+    <div class="cw-box">
+        <!-- ヘッダー: タイトル + 進捗 -->
+        <div class="cw-head">
+            <div class="cw-title">🆕 大会をつくる</div>
+            <button type="button" class="cw-close" title="閉じる" onclick="window.closeCreateWizard()">×</button>
+        </div>
+
+        <!-- 進捗バー + 進捗率 -->
+        <div class="cw-progress-wrap">
+            <div class="cw-progress-bar"><div class="cw-progress-fill" id="cw-progress-fill"></div></div>
+            <div class="cw-progress-text"><span id="cw-progress-pct">0</span>% 設定済み</div>
+        </div>
+
+        <!-- ステップインジケータ -->
+        <div class="cw-steps" id="cw-steps"></div>
+
+        <!-- ステップ本体 (JSで内容差し替え) -->
+        <div class="cw-body" id="cw-body"></div>
+
+        <!-- フッター: 戻る / スキップ / 以降全部スキップ / 次へ -->
+        <div class="cw-foot">
+            <button type="button" class="cw-btn cw-back" id="cw-btn-back" onclick="window.cwBack()">← 戻る</button>
+            <div class="cw-foot-spacer"></div>
+            <button type="button" class="cw-btn cw-skip-all" id="cw-btn-skipall" onclick="window.cwSkipAll()" title="残りのステップを全てスキップしてこの内容で作成">以降全部スキップ ⏭</button>
+            <button type="button" class="cw-btn cw-skip" id="cw-btn-skip" onclick="window.cwSkip()">スキップ →</button>
+            <button type="button" class="cw-btn cw-next" id="cw-btn-next" onclick="window.cwNext()">次へ →</button>
+        </div>
+    </div>
+</div>
+
+<!-- 派手テンプレ適用前の警告ダイアログ -->
+<div id="heavy-template-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); z-index:3500; align-items:center; justify-content:center;">
+    <div style="background:#1f1f23; border:1px solid #ffb347; border-radius:8px; width:480px; max-width:95%; box-shadow:0 10px 30px rgba(0,0,0,0.6);">
+        <div style="padding:15px 20px; border-bottom:1px solid #333; background:linear-gradient(90deg,rgba(255,138,71,.15),transparent);">
+            <h3 style="margin:0; color:#ffb347; font-size:16px;">⚠ 派手なテンプレートです</h3>
+        </div>
+        <div style="padding:20px;">
+            <div id="heavy-tpl-name" style="color:#fff; font-weight:bold; font-size:14px; margin-bottom:10px;">—</div>
+            <div style="color:#ccc; font-size:13px; line-height:1.6;">
+                このテンプレートは描画が重いため、たくさんのセルに適用すると<br>
+                ブラケット全体の動作が遅くなる場合があります。
+            </div>
+            <div id="heavy-tpl-count" style="margin-top:12px; padding:8px 12px; background:#2a2a2a; border-radius:4px; color:#bf94ff; font-size:12px;">
+                適用対象: <span id="heavy-tpl-count-num">—</span> セル
+            </div>
+            <label style="display:flex; align-items:center; gap:8px; margin-top:16px; color:#aaa; font-size:12px; cursor:pointer;">
+                <input type="checkbox" id="heavy-tpl-suppress" style="width:14px; height:14px;">
+                <span>今後この警告を表示しない</span>
+            </label>
+        </div>
+        <div style="padding:15px 20px; border-top:1px solid #333; display:flex; justify-content:flex-end; gap:10px;">
+            <button id="heavy-tpl-cancel" style="background:#333; color:#ccc; border:none; padding:8px 16px; border-radius:4px; cursor:pointer;">キャンセル</button>
+            <button id="heavy-tpl-confirm" style="background:#ffb347; color:#1a0a00; border:none; padding:8px 16px; border-radius:4px; font-weight:bold; cursor:pointer;">理解した・適用する</button>
+        </div>
+    </div>
+</div>
+
+<div id="standings-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); z-index:3000; align-items:center; justify-content:center;">
+    <div style="background:#1f1f23; border:1px solid #444; border-radius:8px; width:600px; max-width:95%; max-height:90vh; display:flex; flex-direction:column; box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
+        
+        <div style="padding:15px 20px; border-bottom:1px solid #333; display:flex; justify-content:space-between; align-items:center; background:#18181b; border-radius:8px 8px 0 0;">
+            <h3 style="margin:0; color:#fff; font-size:16px;">📊 Current Standings</h3>
+            <button onclick="document.getElementById('standings-modal').style.display='none'" style="background:none; border:none; color:#aaa; font-size:24px; cursor:pointer;">×</button>
+        </div>
+        
+        <div style="padding:0; overflow-y:auto; flex:1;">
+            <table style="width:100%; border-collapse:collapse; font-size:13px; color:#ddd;">
+                <thead style="background:#2a2a2a; color:#aaa; font-size:11px; text-align:left;">
+                    <tr>
+                        <th style="padding:10px 15px; width:50px;">#</th>
+                        <th style="padding:10px;">Player</th>
+                        <th style="padding:10px; width:80px; text-align:center;">Score</th>
+                        <th style="padding:10px; width:80px; text-align:center;" title="Buchholz (Opponent Scores)">OMW%</th>
+                    </tr>
+                </thead>
+                <tbody id="standings-list">
+                    </tbody>
+            </table>
+        </div>
+
+        <div style="padding:15px; border-top:1px solid #333; background:#1f1f23; border-radius:0 0 8px 8px; text-align:right;">
+            <button onclick="document.getElementById('standings-modal').style.display='none'" style="background:#333; color:#fff; border:1px solid #555; padding:8px 20px; border-radius:4px; cursor:pointer;">閉じる</button>
+        </div>
+    </div>
+</div>
+    <!-- エントリー管理モーダル -->
+    <div id="entry-manage-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.85); z-index:3000; align-items:center; justify-content:center;">
+        <div style="background:#1c1c22; border:1px solid #444; border-radius:8px; width:700px; max-width:95%; padding:25px; box-shadow:0 10px 30px rgba(0,0,0,0.8);">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+                <h3 style="margin:0; color:#00e676; font-size:18px;">👥 参加者管理 (Webエントリー一覧)</h3>
+                <button onclick="document.getElementById('entry-manage-modal').style.display='none'" style="background:none; border:none; color:#aaa; font-size:24px; cursor:pointer; line-height:1;">×</button>
+            </div>
+
+            <div style="margin-bottom:15px; display:flex; gap:10px; align-items:center; background:#111; padding:10px; border-radius:6px; border:1px solid #333;">
+                <div style="font-size:12px; color:#aaa; flex:1;">
+                    ※ 大会当日に参加確認を行う場合は、チェックイン受付を開始してください。
+                </div>
+                <button id="btn-toggle-checkin" onclick="window.toggleCheckin()" style="background:#333; color:#ccc; border:1px solid #555; padding:8px 16px; border-radius:4px; font-size:12px; font-weight:bold; cursor:pointer; transition:0.2s;">
+                    📢 チェックイン受付を開始
+                </button>
+            </div>
+
+            <div style="max-height:350px; overflow-y:auto; background:#111; border:1px solid #333; border-radius:6px; margin-bottom:20px;">
+                <table style="width:100%; border-collapse:collapse; font-size:13px; text-align:left;">
+                    <thead style="background:#2a2a2d; color:#aaa; font-size:11px; position:sticky; top:0;">
+                        <tr>
+                            <th style="padding:10px;">#</th>
+                            <th style="padding:10px;">状態</th>
+                            <th style="padding:10px; width:90px;">強さ(Tier)</th>
+                            <th style="padding:10px;">プレイヤー名</th>
+                            <th style="padding:10px;">連絡先・備考</th>
+                            <th style="padding:10px; text-align:center;">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="entry-list-table-body"></tbody>
+                </table>
+            </div>
+
+            <div style="display:flex; justify-content:space-between; align-items:flex-end;">
+                <div style="display:flex; flex-direction:column; gap:12px;">
+                    <div style="font-size:13px; color:#aaa;">
+                        合計: <span id="entry-count-label" style="color:#fff; font-weight:bold; font-size:16px;">0</span> 名
+                        <span style="margin:0 10px;">/</span>
+                        ✅ チェックイン済: <span id="checkin-count-label" style="color:#00e676; font-weight:bold; font-size:16px;">0</span> 名
+                    </div>
+                    <div style="display:flex; gap:10px; align-items:center;">
+                        <button onclick="window.exportEntriesToCSV()" style="background:#1f6e43; color:#fff; border:1px solid #278754; padding:6px 12px; border-radius:4px; font-size:11px; cursor:pointer; transition:0.2s; font-weight:bold;" onmouseover="this.style.background='#278754'" onmouseout="this.style.background='#1f6e43'">
+                            ⬇️ CSV出力
+                        </button>
+                        <button onclick="window.addDummyPlayer()" style="background:#2a2a2d; color:#ccc; border:1px solid #555; padding:6px 12px; border-radius:4px; font-size:11px; font-weight:bold; cursor:pointer; transition:0.2s;" onmouseover="this.style.background='#444';this.style.color='#fff'" onmouseout="this.style.background='#2a2a2d';this.style.color='#ccc'">
+                            🤖 CPUを追加
+                        </button>
+                        <label style="font-size:11px; color:#aaa; display:flex; align-items:center; gap:4px; cursor:pointer;">
+                            <input type="checkbox" id="import-checkin-only"> ✅ チェックイン済みのみ対象
+                        </label>
+                    </div>
+                </div>
+
+                <div style="display:flex; flex-direction:column; gap:10px; align-items:flex-end;">
+                    <div style="display:flex; gap:8px; align-items:center;">
+                        <select id="modal-bracket-type" style="background:#0e0e10; color:#fff; border:1px solid #555; padding:10px 12px; border-radius:6px; font-size:12px; outline:none; font-weight:bold;">
+                            <option value="DOUBLE">ダブルエリミネーション</option>
+                            <option value="SINGLE">シングルエリミネーション</option>
+                            <option value="SWISS">スイスドロー式</option>
+                        </select>
+                        <button onclick="window.generateBracketFromEntries()" style="background:linear-gradient(135deg, #9147ff, #772ce8); color:#fff; border:none; padding:10px 16px; border-radius:6px; font-weight:bold; cursor:pointer; font-size:12px; transition:0.2s; box-shadow:0 4px 10px rgba(145,71,255,0.2);">
+                            ⚡ この設定で自動作成
+                        </button>
+                    </div>
+                    <button onclick="window.importEntriesToBracket()" style="background:#2a2a2d; color:#aaa; border:1px solid #444; padding:6px 12px; border-radius:4px; font-weight:bold; cursor:pointer; font-size:11px; transition:0.2s;" onmouseover="this.style.background='#333';this.style.color='#fff'" onmouseout="this.style.background='#2a2a2d';this.style.color='#aaa'">
+                        👤 (既存の表に名前だけ流し込む)
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- モデレーター管理モーダル (admin 専用 — 大会情報そのものの編集は detail.html 側で行う) -->
+    <!-- ★大会削除 確認モーダル (大会名入力一致で削除) -->
+    <div id="delete-seed-modal" class="matte-ui" onclick="if(event.target===this) window.closeDeleteSeedModal()" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.85); z-index:3700; align-items:center; justify-content:center;">
+        <div style="background:#1c1c22; border:1px solid #e91916; border-radius:10px; width:440px; max-width:92%; box-shadow:0 12px 36px rgba(0,0,0,0.7);">
+            <div style="padding:16px 20px; border-bottom:1px solid #333; background:linear-gradient(90deg, rgba(233,25,22,.15), transparent);">
+                <h3 style="margin:0; color:#ff6b6b; font-size:16px;">⚠️ 大会を削除</h3>
+            </div>
+            <div style="padding:20px;">
+                <div style="color:#ddd; font-size:13px; line-height:1.7; margin-bottom:14px;">
+                    この操作は <b style="color:#ff6b6b;">取り消せません</b>。<br>
+                    大会本体に加え、<b>すべての試合(ブラケット)とエントリー</b>も完全に削除されます。
+                </div>
+                <div style="font-size:12px; color:#aaa; margin-bottom:8px;">
+                    確認のため、削除する大会名 <b style="color:#fff;">「<span id="del-seed-name"></span>」</b> を正確に入力してください。
+                </div>
+                <input type="text" id="del-seed-input" placeholder="大会名を入力" autocomplete="off"
+                       style="width:100%; padding:11px 13px; background:#16161b; border:1px solid #444; color:#fff; border-radius:8px; box-sizing:border-box; font-size:14px;">
+                <div id="del-seed-hint" style="font-size:11px; color:#888; margin-top:6px; min-height:14px;"></div>
+            </div>
+            <div style="padding:14px 20px; border-top:1px solid #333; display:flex; justify-content:flex-end; gap:10px;">
+                <button onclick="window.closeDeleteSeedModal()" style="background:transparent; border:1px solid #555; color:#aaa; padding:9px 16px; border-radius:7px; font-size:13px; font-weight:bold; cursor:pointer;">キャンセル</button>
+                <button id="del-seed-confirm" disabled onclick="window.confirmDeleteSeed()"
+                        style="background:#5a1414; border:1px solid #e91916; color:#777; padding:9px 18px; border-radius:7px; font-size:13px; font-weight:bold; cursor:not-allowed; transition:.15s;">🗑️ 完全に削除する</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="moderator-modal" class="matte-ui" onclick="if(event.target===this) this.style.display='none'" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.8); z-index:3000; align-items:center; justify-content:center;">
+        <button type="button" onclick="document.getElementById('moderator-modal').style.display='none'"
+                title="閉じる"
+                style="position:absolute; top:20px; right:25px; width:40px; height:40px; background:rgba(0,0,0,0.6); border:1px solid #555; color:#fff; font-size:22px; line-height:1; cursor:pointer; border-radius:50%; z-index:3001;">×</button>
+        <div style="background:#1c1c22; border:1px solid #444; border-radius:8px; width:480px; max-width:92%; padding:25px; max-height:90vh; overflow-y:auto; box-shadow:0 10px 30px rgba(0,0,0,0.8);">
+            <h3 style="margin-top:0; color:#bf94ff; margin-bottom:6px;">🛡️ モデレーター（副管理者）の管理</h3>
+            <div style="font-size:11px; color:#aaa; margin-bottom:16px;">追加したいユーザーの「UID」を入力してください。モデレーターは大会の編集・操作が可能になります。</div>
+
+            <div id="moderator-list-container" style="display:flex; flex-direction:column; gap:8px; margin-bottom:12px;"></div>
+            <button type="button" id="btn-add-moderator-row" onclick="window.addModeratorRow()" style="background:#2a2a2d; border:1px solid #555; color:#ccc; padding:6px 12px; border-radius:4px; cursor:pointer; font-size:11px; font-weight:bold;">＋ モデレーターを追加</button>
+
+            <hr style="border:none; border-top:1px dashed #444; margin:20px 0;">
+
+            <div style="font-size:11px; color:#888; margin-bottom:10px;">
+                💡 大会名・概要・画像・タグ・タブなどの編集は <b>detail ページの編集モーダル</b> で行えます。<br>
+                ヘッダーの <b>⚙️ 大会設定</b> ボタンから開けます。
+            </div>
+
+            <div id="moderator-status" style="color:#00e676; font-size:12px; text-align:right; min-height:16px;"></div>
+
+            <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:15px;">
+                <button onclick="document.getElementById('moderator-modal').style.display='none'" style="background:transparent; border:none; color:#aaa; cursor:pointer; padding:8px 16px;">キャンセル</button>
+                <button id="btn-submit-moderators" onclick="saveModerators()" style="background:#9147ff; color:#fff; border:none; padding:10px 20px; font-size:14px; font-weight:bold; border-radius:6px; cursor:pointer; transition:0.2s;">保存する</button>
+            </div>
+        </div>
+    </div>
+    <script type="module" src="./js/common.js?v=20251214_final2"></script>
+    <script type="module" src="./js/cellTemplateAdmin.js"></script>
+
+
+
+    <button id="help-trigger-btn" onclick="toggleHelpModal()" title="操作ヘルプ">?</button>
+
+    <div id="help-modal" onclick="toggleHelpModal()">
+        <div class="help-content" onclick="event.stopPropagation()">
+            <div class="help-header">
+                <h3>🛠️ 運営ツール操作ガイド</h3>
+                <button class="close-help" onclick="toggleHelpModal()">×</button>
+            </div>
+            
+            <div class="help-section is-desktop">
+                <h4>⌨️ ショートカット</h4>
+                <ul>
+                    <li><span class="key">Tab</span> <span class="desc">次のブラケット/入力欄へ</span></li>
+                    <li><span class="key">Ctrl</span>+<span class="key">Z</span> <span class="desc">元に戻す (Undo)</span></li>
+                    <li><span class="key">Ctrl</span>+<span class="key">Y</span> <span class="desc">やり直す (Redo)</span></li>
+                    <li><span class="key">Ctrl</span>+<span class="key">Wheel</span> <span class="desc">ズーム拡大/縮小</span></li>
+                </ul>
+            </div>
+
+            <div class="help-section is-mobile">
+                <h4>👆 タッチ操作</h4>
+                <ul>
+                    <li><span class="gesture">スワイプ</span> <span class="desc">ツリー移動 (空白部)</span></li>
+                    <li><span class="gesture">ピンチ</span> <span class="desc">拡大・縮小</span></li>
+                    <li><span class="gesture">長押し</span> <span class="desc">メニュー表示 (予定)</span></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+    // config.js から設定(db)を読み込む
+    // ※ファイルの場所に合わせてパスを調整してください
+   import { db, auth } from "./js/config.js"; 
+    import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-auth.js";
+    import { collection, getDocs, query, orderBy, where, doc, getDoc, updateDoc, deleteDoc, addDoc, writeBatch } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore.js";
+    onAuthStateChanged(auth, (user) => {
+        if (!user) {
+            alert("この管理画面を開くにはログインが必要です。");
+            location.href = "index.html";
+        }
+    });
+
+    window.importFromDiscord = async function() {
+        // 1. サーバーIDの確認（LocalStorageから読み出し）
+        let savedGuildId = localStorage.getItem("rayvis_guild_id") || "";
+        
+        // ID入力プロンプトを表示
+        const inputId = prompt("🔑 DiscordサーバーIDを入力してください:\n(Discordで /rayvis_id を打つと確認できます)", savedGuildId);
+        
+        if (!inputId || inputId.trim() === "") return; // キャンセル時
+
+        // 入力されたIDを保存 (次回から楽にするため)
+        localStorage.setItem("rayvis_guild_id", inputId.trim());
+        const targetGuildId = inputId.trim();
+
+        if (!confirm("エントリー名を取得して、入力欄に上書きしますか？")) return;
+
+        const btn = document.querySelector('button[onclick="importFromDiscord()"]');
+        const originalText = btn.innerText;
+        btn.innerText = "⏳ 取得中...";
+        btn.disabled = true;
+
+        try {
+            // 2. データ取得 (★サーバーIDでフィルタリング！)
+            // ※複合インデックスのエラーが出る場合は orderBy を一時的に外してください
+            const q = query(
+                collection(db, "entry_pool"), 
+                where("guildId", "==", targetGuildId),
+                orderBy("createdAt")
+            );
+            
+            const querySnapshot = await getDocs(q);
+            
+            const participants = [];
+            querySnapshot.forEach((doc) => {
+                const data = doc.data();
+                if (data.name) participants.push(data.name);
+            });
+
+            console.log("取得データ:", participants);
+
+            if (participants.length === 0) {
+                alert(`⚠️ ID: ${targetGuildId} のサーバーからのエントリーは見つかりませんでした。\n\n・Bot再起動後にエントリーしましたか？\n・IDは正しいですか？`);
+                return;
+            }
+
+            // 3. 入力欄に流し込み
+            const inputs = Array.from(document.querySelectorAll('.name-input:not([readonly])'));
+            let count = 0;
+            inputs.forEach((input, index) => {
+                if (index < participants.length) {
+                    input.value = participants[index];
+                    input.dispatchEvent(new Event('change')); // 保存トリガー
+                    count++;
+                }
+            });
+
+            alert(`✅ ${count} 名のデータを取り込みました！`);
+
+        } catch (error) {
+            console.error("取り込みエラー:", error);
+            
+            // インデックスエラーの場合の親切なメッセージ
+            if (error.message.includes("requires an index")) {
+                alert("⚠️ 初回エラー: データベースのインデックス作成が必要です。\nコンソールのURLをクリックしてください（開発者用）");
+            } else {
+                alert("❌ エラーが発生しました:\n" + error.message);
+            }
+        } finally {
+            btn.innerText = originalText;
+            btn.disabled = false;
+        }
+    };
+    // ==========================================
+    // ★ 大会情報の編集機能
+    //   詳細編集 (大会名/概要/画像/タグ/タブ/エントリーフォーム等) は detail.html の編集モーダルで行う。
+    //   admin の「⚙️ 大会設定」ボタンは detail.html?id=...&edit=1 を新規タブで開くだけにする。
+    //   モデレーター管理は admin 専用機能なので「🛡️ モデレーター」ボタン → openModeratorModal() に分離。
+    // ==========================================
+    const WORKER_URL = "https://rayvis-uproader.morotasatoru.workers.dev";
+    let currentEditImageUrl = ""; // (旧来のコードが参照するため残置)
+
+    window.openTourneySettingsModal = function() {
+        const sid = window.currentSeedId;
+        if (!sid) return alert("大会が選択されていません");
+        // detail ページの編集モーダルへ同一タブで遷移 (新しいタブを開かない)
+        const url = `detail.html?id=${encodeURIComponent(sid)}&edit=1`;
+        window.location.href = url;
+    };
+
+    // 視聴者ページ(トーナメント表)へ同一タブで遷移
+    window.openViewerPage = function() {
+        const sid = window.currentSeedId;
+        if (!sid) return alert("大会が選択されていません");
+        window.location.href = `viewer.html?id=${encodeURIComponent(sid)}`;
+    };
+
+    // ナビリンクのガード: まだ大会が読み込まれず href が "#" の時だけ遷移を止める。
+    // (href が実URLなら左クリック=同一タブ遷移、右クリック=「新しいタブで開く」が使える)
+    window.rvNavGuard = function(e) {
+        const a = e.currentTarget;
+        const href = a.getAttribute('href');
+        if (!href || href === '#') { e.preventDefault(); alert("大会が選択されていません"); return false; }
+        return true;
+    };
+
+    window.openModeratorModal = async function() {
+        const sid = window.currentSeedId;
+        if (!sid) return alert("大会が選択されていません");
+
+        const snap = await getDoc(doc(db, "seeds", sid));
+        if (!snap.exists()) return alert("大会データが見つかりません");
+        const data = snap.data();
+
+        // オーナーのみ編集可、モデレーターは閲覧のみ
+        const me = auth.currentUser;
+        const isOwner = !!(me && data.ownerUid === me.uid);
+
+        const modContainer = document.getElementById('moderator-list-container');
+        if (modContainer) {
+            modContainer.innerHTML = "";
+            (data.moderators || []).forEach(uid => window.addModeratorRow(uid, !isOwner));
+        }
+        const addBtn = document.getElementById('btn-add-moderator-row');
+        if (addBtn) addBtn.style.display = isOwner ? "inline-block" : "none";
+        const saveBtn = document.getElementById('btn-submit-moderators');
+        if (saveBtn) saveBtn.style.display = isOwner ? "inline-block" : "none";
+
+        const status = document.getElementById('moderator-status');
+        if (status) status.innerText = isOwner ? "" : "※ 閲覧のみ (オーナーのみ編集可)";
+
+        document.getElementById('moderator-modal').style.display = "flex";
+    };
+
+    window.saveModerators = async function() {
+        const sid = window.currentSeedId;
+        if (!sid) return;
+        const btn = document.getElementById('btn-submit-moderators');
+        const status = document.getElementById('moderator-status');
+
+        const moderators = [];
+        const seen = new Set();
+        document.querySelectorAll('.mod-uid-input').forEach(inp => {
+            const v = (inp.value || "").trim();
+            if (v && !seen.has(v)) { seen.add(v); moderators.push(v); }
+        });
+
+        btn.innerText = "保存中..."; btn.disabled = true;
+        try {
+            await updateDoc(doc(db, "seeds", sid), { moderators, updatedAt: Date.now() });
+            if (status) { status.innerText = "保存完了！"; status.style.color = "#00e676"; }
+            setTimeout(() => {
+                document.getElementById('moderator-modal').style.display = "none";
+                btn.innerText = "保存する"; btn.disabled = false;
+            }, 800);
+        } catch (e) {
+            console.error(e);
+            if (status) { status.innerText = "保存エラー: " + e.message; status.style.color = "#e91916"; }
+            btn.innerText = "保存する"; btn.disabled = false;
+        }
+    };
+
+    // ★追加: モデレーター行を追加する関数
+    window.addModeratorRow = function(uid = "", readonly = false) {
+        const container = document.getElementById('moderator-list-container');
+        const div = document.createElement('div');
+        div.className = "mod-row";
+        div.style.cssText = "display:flex; gap:6px; align-items:center;";
+        const safeUid = String(uid).replace(/"/g, "&quot;");
+        div.innerHTML = `
+            <input type="text" class="mod-uid-input" placeholder="ユーザーのUIDを入力" value="${safeUid}" ${readonly ? 'readonly' : ''}
+                   style="flex:1; padding:8px; background:#000; border:1px solid #444; color:#fff; border-radius:4px; font-size:12px;">
+            ${!readonly ? `<button type="button" onclick="this.parentElement.remove()" style="background:none; border:none; color:#e91916; cursor:pointer; font-size:16px;">×</button>` : ''}
+        `;
+        container.appendChild(div);
+    };
+
+    window.saveTourneySettings = async function() {
+        const sid = window.currentSeedId;
+        if (!sid) return;
+
+        // 旧モーダルは削除済み — フォーム要素が無ければ何もしない (detail.html 側で編集する)
+        const nameEl = document.getElementById('edit-tourney-name');
+        if (!nameEl) {
+            console.warn("[saveTourneySettings] 旧編集モーダルは廃止されました。detail.html?edit=1 で編集してください。");
+            return;
+        }
+
+        const nameInput = nameEl.value.trim();
+        const descInput = document.getElementById('edit-tourney-desc').value;
+        const publicInput = document.getElementById('edit-tourney-public').value === "true";
+        const eventDateRaw = document.getElementById('edit-event-date').value;
+        const eventDate = eventDateRaw ? new Date(eventDateRaw).toISOString() : "";
+        const file = document.getElementById('edit-tourney-image').files[0];
+        
+
+        const btn = document.getElementById('btn-submit-edit');
+        const status = document.getElementById('edit-status');
+
+        // ★追加: アコーディオンデータの収集
+        const accordionTabs = [];
+        document.querySelectorAll('.accordion-edit-item').forEach(item => {
+            const title = item.querySelector('.acc-title-input').value.trim();
+            const content = item.querySelector('.acc-content-input').value.trim();
+            if (title || content) {
+                accordionTabs.push({ title, content });
+            }
+        });
+
+        if (!nameInput) return alert("大会名を入力してください");
+
+        btn.innerText = "保存中...";
+        btn.disabled = true;
+
+        try {
+            let finalImageUrl = currentEditImageUrl;
+
+            // 新しい画像が選択された場合はR2にアップロード
+            // 新しい画像が選択された場合はR2にアップロード
+            if (file) {
+                status.innerText = "画像をアップロード中... (R2)";
+                
+                // ★修正: 日本語ファイル名によるエラーを防ぐため、安全な英数字のファイル名を自動生成する
+                const rawExt = (file.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '');
+                const ext = rawExt || 'bin';
+                const safeName = Math.random().toString(36).substring(2, 10); // ランダムな英数字
+                // ★修正: thumbnails ではなく、以前成功した backgrounds フォルダを借りて保存する
+                const filename = `backgrounds/thumb_${Date.now()}_${safeName}.${ext}`;
+                
+                const res = await fetch(`${WORKER_URL}/${filename}`, {
+                    method: 'PUT',
+                    body: file,
+                    headers: { 'Content-Type': file.type }
+                });
+                const responseData = await res.json();
+                finalImageUrl = responseData.publicUrl;
+            }
+
+            status.innerText = "データを保存中...";
+
+            // ★追加: モデレーターUIDの収集
+            const moderators = [];
+            document.querySelectorAll('.mod-uid-input').forEach(input => {
+                const val = input.value.trim();
+                if (val) moderators.push(val);
+            });
+
+            // Firestore更新
+            await updateDoc(doc(db, "seeds", sid), {
+                name: nameInput,
+                description: descInput,
+                coverImageUrl: finalImageUrl,
+                isPublic: publicInput,
+                eventDate,
+                moderators: moderators, // ★追加
+                accordionTabs: accordionTabs,
+                updatedAt: Date.now()
+            });
+
+            status.innerText = "保存完了！";
+            
+            // 左上の大会名表示も即座に更新する
+            const titleLabel = document.getElementById("current-seed-label");
+            if (titleLabel) titleLabel.innerHTML = `${nameInput} <span style="font-size:12px; color:#5c6bc0;">✎</span>`;
+
+            setTimeout(() => {
+                document.getElementById('tourney-settings-modal').style.display = "none";
+                btn.innerText = "保存する";
+                btn.disabled = false;
+            }, 1000);
+
+        } catch (e) {
+            console.error(e);
+            alert("保存エラー: " + e.message);
+            btn.innerText = "保存する";
+            btn.disabled = false;
+        }
+    };
+
+    // 画像選択時にプレビューを更新する処理 (旧モーダル用 — 要素が存在する場合のみ動作)
+    (function bindLegacyImagePreview(){
+        const imgInput = document.getElementById('edit-tourney-image');
+        if (!imgInput) return; // 旧モーダルを削除済みなら何もしない
+        imgInput.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            const preview = document.getElementById('edit-tourney-thumb-preview');
+            if (file && preview) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    preview.src = e.target.result;
+                    preview.style.display = "block";
+                }
+                reader.readAsDataURL(file);
+            }
+        });
+    })();
+    // ★追加: タブ(アコーディオン)の追加・編集・削除機能
+    window.addAccordionTab = function(title = "", content = "") {
+        const container = document.getElementById("accordion-list-container");
+        if (!container) return; // 旧モーダル削除後は no-op (detail 側で編集)
+        const div = document.createElement("div");
+        div.className = "accordion-edit-item";
+        div.style.cssText = "background:#111; border:1px solid #333; border-radius:6px; padding:15px; position:relative;";
+        
+        div.innerHTML = `
+            <div style="position:absolute; top:10px; right:10px; display:flex; gap:6px; align-items:center;">
+                <button type="button" class="acc-toggle-btn" onclick="window.toggleAccordionItem(this)" style="background:none; border:1px solid #555; color:#bf94ff; cursor:pointer; font-size:11px; border-radius:3px; padding:2px 8px;" title="折りたたみ">▼</button>
+                <button type="button" onclick="this.closest('.accordion-edit-item').remove()" style="background:none; border:none; color:#e91916; cursor:pointer; font-size:16px;" title="削除">×</button>
+            </div>
+            <input type="text" class="acc-title-input" placeholder="タブ名 (例: スケジュール)" style="width:calc(100% - 80px); padding:8px; background:#000; border:1px solid #444; color:#fff; border-radius:4px; box-sizing:border-box; margin-bottom:10px; font-weight:bold;">
+
+            <div class="acc-collapsible">
+                <div style="display:flex; gap:5px; margin-bottom:5px; align-items:center;">
+                    <button type="button" onclick="window.insertTextTag('L', this)" style="background:#333; border:1px solid #555; color:#fff; border-radius:3px; padding:2px 10px; font-size:11px; cursor:pointer; font-weight:bold;">🔠 大</button>
+                    <button type="button" onclick="window.insertTextTag('M', this)" style="background:#333; border:1px solid #555; color:#fff; border-radius:3px; padding:2px 10px; font-size:11px; cursor:pointer; font-weight:bold;">🔡 中</button>
+                    <button type="button" onclick="window.insertTextTag('S', this)" style="background:#333; border:1px solid #555; color:#fff; border-radius:3px; padding:2px 10px; font-size:11px; cursor:pointer;">🔤 小</button>
+
+                    <button type="button" onclick="window.triggerAccordionImageUpload(this)" style="background:#2a2a2d; border:1px solid #9147ff; color:#bf94ff; border-radius:3px; padding:2px 10px; font-size:11px; cursor:pointer; font-weight:bold; margin-left:10px;">📎 画像</button>
+                    <span class="acc-img-status" style="font-size:10px; color:#00e676; display:none;">送信中...</span>
+                </div>
+
+                <textarea class="acc-content-input" oninput="window.updateAccordionPreview(this)" placeholder="内容を入力してください..." style="width:100%; height:80px; resize:vertical; padding:10px; background:#000; border:1px solid #444; color:#fff; border-radius:4px; box-sizing:border-box;"></textarea>
+
+                <div style="margin-top:10px; background:#1c1c22; border:1px dashed #555; border-radius:4px; padding:12px; font-size:14px; color:#ccc; line-height:1.6;">
+                    <div style="font-size:10px; color:#888; margin-bottom:8px; border-bottom:1px solid #333; padding-bottom:4px;">👀 プレビュー</div>
+                    <div class="acc-preview-content"></div>
+                </div>
+            </div>
+
+            <input type="file" class="acc-img-input" accept="image/*" style="display:none;" onchange="window.handleAccordionImageUpload(this)">
+        `;
+        div.querySelector('.acc-title-input').value = title;
+        div.querySelector('.acc-content-input').value = content;
+        container.appendChild(div);
+        
+        window.updateAccordionPreview(div.querySelector('.acc-content-input'));
+    };
+
+    // 個別タブの折りたたみトグル
+    window.toggleAccordionItem = function(btn) {
+        const item = btn.closest('.accordion-edit-item');
+        const body = item.querySelector('.acc-collapsible');
+        if (!body) return;
+        const isCollapsed = body.style.display === "none";
+        body.style.display = isCollapsed ? "" : "none";
+        btn.textContent = isCollapsed ? "▼" : "▶";
+    };
+
+    // 全タブを一斉に折りたたみ/展開するトグル
+    window.toggleAllAccordions = function() {
+        const items = document.querySelectorAll('#accordion-list-container .accordion-edit-item');
+        if (items.length === 0) return;
+        const masterBtn = document.getElementById('btn-toggle-all-acc');
+        // どれか1つでも開いていれば「全て閉じる」、全て閉じていれば「全て展開」
+        const anyOpen = Array.from(items).some(it => {
+            const body = it.querySelector('.acc-collapsible');
+            return body && body.style.display !== "none";
+        });
+        items.forEach(it => {
+            const body = it.querySelector('.acc-collapsible');
+            const tBtn = it.querySelector('.acc-toggle-btn');
+            if (!body) return;
+            if (anyOpen) {
+                body.style.display = "none";
+                if (tBtn) tBtn.textContent = "▶";
+            } else {
+                body.style.display = "";
+                if (tBtn) tBtn.textContent = "▼";
+            }
+        });
+        if (masterBtn) masterBtn.textContent = anyOpen ? "▶ 全て展開" : "▼ 全て閉じる";
+    };
+
+    window.insertTextTag = function(tag, btnElement) {
+        const textarea = btnElement.closest('.accordion-edit-item').querySelector('.acc-content-input');
+        const start = textarea.selectionStart;
+        const end = textarea.selectionEnd;
+        const text = textarea.value;
+        const selected = text.slice(start, end);
+        
+        const innerText = selected.length > 0 ? selected : "ここに文字";
+        const newText = text.slice(0, start) + `[${tag}]${innerText}[/${tag}]` + text.slice(end);
+        
+        textarea.value = newText;
+        textarea.focus();
+        
+        if (selected.length === 0) {
+            textarea.selectionStart = start + tag.length + 2;
+            textarea.selectionEnd = start + tag.length + 2 + 5;
+        } else {
+            textarea.selectionStart = start;
+            textarea.selectionEnd = end + (tag.length * 2) + 5; 
+        }
+        
+        window.updateAccordionPreview(textarea);
+    };
+    window.triggerAccordionImageUpload = function(btn) {
+        btn.closest('.accordion-edit-item').querySelector('.acc-img-input').click();
+    };
+    window.handleAccordionImageUpload = async function(input) {
+        const file = input.files[0];
+        if (!file) return;
+
+        const container = input.closest('.accordion-edit-item');
+        const textarea = container.querySelector('.acc-content-input');
+        const status = container.querySelector('.acc-img-status');
+
+        status.style.display = "inline";
+        input.value = ""; 
+
+        try {
+            const rawExt = (file.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '');
+            const ext = rawExt || 'bin';
+            const safeName = Math.random().toString(36).substring(2, 10);
+            const filename = `backgrounds/tab_${Date.now()}_${safeName}.${ext}`;
+            
+            const res = await fetch(`${WORKER_URL}/${filename}`, {
+                method: 'PUT',
+                body: file,
+                headers: { 'Content-Type': file.type }
+            });
+            const data = await res.json();
+            
+            if (data.publicUrl) {
+                const imgTag = `\n[IMG]${data.publicUrl}[/IMG]\n`;
+                const start = textarea.selectionStart;
+                const end = textarea.selectionEnd;
+                const text = textarea.value;
+                
+                textarea.value = text.slice(0, start) + imgTag + text.slice(end);
+                textarea.focus();
+                textarea.selectionStart = textarea.selectionEnd = start + imgTag.length;
+                
+                window.updateAccordionPreview(textarea);
+            }
+        } catch (e) {
+            console.error(e);
+            alert("画像のアップロードに失敗しました");
+        } finally {
+            status.style.display = "none";
+        }
+    };
+
+    window.updateAccordionPreview = function(textarea) {
+        const container = textarea.closest('.accordion-edit-item');
+        const previewBox = container.querySelector('.acc-preview-content');
+        
+        let safeContent = textarea.value.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        safeContent = safeContent.replace(/\n/g, '<br>');
+        
+        safeContent = safeContent.replace(/\[L\](.*?)\[\/L\]/gs, '<span style="font-size:1.6em; font-weight:900; color:#fff;">$1</span>');
+        safeContent = safeContent.replace(/\[M\](.*?)\[\/M\]/gs, '<span style="font-size:1.2em; font-weight:bold; color:#eee;">$1</span>');
+        safeContent = safeContent.replace(/\[S\](.*?)\[\/S\]/gs, '<span style="font-size:0.85em; color:#aaa;">$1</span>');
+        safeContent = safeContent.replace(/\[IMG\](.*?)\[\/IMG\]/gs, '<img src="$1" style="max-width:100%; border-radius:8px; margin:10px 0; display:block;">');
+
+        previewBox.innerHTML = safeContent;
+    };
+
+    // ==========================================
+    // Webエントリー(参加者)の管理・取り込み機能
+    // ==========================================
+    let currentEntries = [];
+
+    window.openEntryManageModal = async function() {
+        if (!window.currentSeedId) return alert("大会(グループ)が選択されていません");
+        document.getElementById('entry-manage-modal').style.display = 'flex';
+        await window.loadEntries();
+    };
+
+    window.loadEntries = async function() {
+        const tbody = document.getElementById('entry-list-table-body');
+        const countLabel = document.getElementById('entry-count-label');
+        const checkinCountLabel = document.getElementById('checkin-count-label');
+        const btnToggle = document.getElementById('btn-toggle-checkin');
+
+        tbody.innerHTML = "<tr><td colspan='6' style='text-align:center; padding:20px; color:#aaa;'>読み込み中...</td></tr>";
+
+        try {
+            // シード情報からチェックイン受付状態を取得
+            const seedSnap = await getDoc(doc(db, "seeds", window.currentSeedId));
+            if (seedSnap.exists()) {
+                const seedData = seedSnap.data();
+                if (seedData.checkinEnabled) {
+                    btnToggle.innerText = "🛑 チェックイン受付を終了";
+                    btnToggle.style.background = "#ff9800";
+                    btnToggle.style.color = "#000";
+                    btnToggle.style.borderColor = "#ff9800";
+                } else {
+                    btnToggle.innerText = "📢 チェックイン受付を開始";
+                    btnToggle.style.background = "#333";
+                    btnToggle.style.color = "#ccc";
+                    btnToggle.style.borderColor = "#555";
+                }
+            }
+
+            const q = query(collection(db, "entries"), where("seedId", "==", window.currentSeedId));
+            const snap = await getDocs(q);
+
+            currentEntries = [];
+            let checkedInCount = 0;
+            snap.forEach(d => {
+                const data = d.data();
+                if (data.checkedIn) checkedInCount++;
+                currentEntries.push({ id: d.id, ...data });
+            });
+            currentEntries.sort((a, b) => a.createdAt - b.createdAt);
+
+            countLabel.innerText = currentEntries.length;
+            checkinCountLabel.innerText = checkedInCount;
+
+            if (currentEntries.length === 0) {
+                tbody.innerHTML = "<tr><td colspan='6' style='text-align:center; padding:20px; color:#888;'>まだエントリーはありません</td></tr>";
+                return;
+            }
+
+            tbody.innerHTML = currentEntries.map((entry, idx) => {
+                const safeName = entry.playerName.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+                const safeContact = (entry.contactInfo || '-').replace(/</g, "&lt;").replace(/>/g, "&gt;");
+                const checkinStatus = entry.checkedIn ? '<span style="color:#00e676; font-weight:bold;">✅ 完了</span>' : '<span style="color:#777;">未</span>';
+
+                return `
+                    <tr style="border-bottom:1px solid #2a2a2d;">
+                        <td style="padding:10px; color:#aaa;">${idx + 1}</td>
+                        <td style="padding:10px; font-size:12px;">${checkinStatus}</td>
+                        <td style="padding:10px;">
+                            <select class="tier-select" data-id="${entry.id}" style="background:#222; color:#fff; border:1px solid #444; border-radius:3px; padding:4px 2px; font-size:11px; outline:none; cursor:pointer;">
+                                <option value="4">未設定</option>
+                                <option value="0">S (強)</option>
+                                <option value="1">A</option>
+                                <option value="2">B</option>
+                                <option value="3">C</option>
+                            </select>
+                        </td>
+                        <td style="padding:10px; font-weight:bold; color:#fff;">${safeName}</td>
+                        <td style="padding:10px; color:#bf94ff; font-size:12px;">${safeContact}</td>
+                        <td style="padding:10px; text-align:center;">
+                            <button onclick="window.deleteEntry('${entry.id}')"
+                                style="background:transparent; color:#e91916; border:1px solid #e91916; padding:4px 8px; border-radius:3px; cursor:pointer; font-size:11px; transition:0.2s;"
+                                onmouseover="this.style.background='#e91916';this.style.color='#fff'"
+                                onmouseout="this.style.background='transparent';this.style.color='#e91916'">キャンセル</button>
+                        </td>
+                    </tr>`;
+            }).join('');
+
+        } catch (e) {
+            console.error(e);
+            tbody.innerHTML = `<tr><td colspan='6' style='color:#e91916; text-align:center; padding:20px;'>エラーが発生しました</td></tr>`;
+        }
+    };
+
+    window.toggleCheckin = async function() {
+        try {
+            const seedRef = doc(db, "seeds", window.currentSeedId);
+            const seedSnap = await getDoc(seedRef);
+            if (!seedSnap.exists()) return;
+
+            const isEnabled = seedSnap.data().checkinEnabled || false;
+            await updateDoc(seedRef, { checkinEnabled: !isEnabled });
+
+            alert(!isEnabled ? "参加者のダッシュボードにチェックインボタンが表示されます。" : "チェックイン受付を終了しました。");
+            await window.loadEntries();
+        } catch (e) {
+            alert("エラーが発生しました: " + e.message);
+        }
+    };
+
+    window.deleteEntry = async function(entryId) {
+        if (!confirm("このプレイヤーのエントリーをキャンセル(削除)しますか？")) return;
+        try {
+            await deleteDoc(doc(db, "entries", entryId));
+            await window.loadEntries();
+        } catch (e) {
+            alert("削除エラー: " + e.message);
+        }
+    };
+
+    // ★新規追加: エントリー人数に合わせてツリー作成から流し込みまで一気に行う
+    window.generateBracketFromEntries = async function() {
+        if (currentEntries.length === 0) return alert("エントリーがありません。");
+
+        const checkinOnly = document.getElementById("import-checkin-only").checked;
+        let targetEntries = checkinOnly ? currentEntries.filter(e => e.checkedIn) : [...currentEntries];
+        const count = targetEntries.length;
+
+        if (count === 0) return alert(checkinOnly ? "チェックイン済みのプレイヤーがいません。" : "対象プレイヤーがいません。");
+
+        // ★変更: モーダル内のセレクトボックスから大会形式を取得
+        const typeSelect = document.getElementById("modal-bracket-type");
+        const type = typeSelect.value;
+        const typeLabel = typeSelect.options[typeSelect.selectedIndex].text;
+        const pts = parseInt(document.getElementById("points-to-win").value) || 2;
+
+        // ★追加: 各エントリーの強さ(Tier)を収集
+        const tierSelects = document.querySelectorAll('.tier-select');
+        const tierMap = {};
+        let hasTierSet = false;
+        tierSelects.forEach(sel => {
+            const val = parseInt(sel.value);
+            tierMap[sel.dataset.id] = isNaN(val) ? 4 : val;
+            if (val !== 4) hasTierSet = true;
+        });
+
+        if (!confirm(`現在の対象人数（${count}名）で「${typeLabel}」の表を新規作成しますか？\n※既存の試合データはリセットされます。\n※「強さ(Tier)」を設定している場合、強いプレイヤー同士が序盤で当たらないよう自動分散されます。`)) return;
+
+        try {
+            // メイン画面の設定も同期しておく
+            const mainTypeSelect = document.getElementById("bracket-type-select");
+            if (mainTypeSelect) mainTypeSelect.value = type;
+
+            // ★追加: 同ランク内でランダム→Tier順に安定ソート（未設定=4は最後尾）
+            //   SWISSはRound1ペアリングに直接影響するため、tier並び替えはエリミネーション時のみ実施
+            if (type !== "SWISS" && hasTierSet) {
+                targetEntries.sort(() => Math.random() - 0.5);
+                targetEntries.sort((a, b) => (tierMap[a.id] ?? 4) - (tierMap[b.id] ?? 4));
+            }
+
+            const playerNames = targetEntries.map(e => e.playerName);
+            const Logic = await import("./js/tourney_logic.js");
+
+            if (type === "SWISS") {
+                // スイスドロー: Round1 を生成してから match に名前を流し込む
+                await Logic.generateSwissRound1(window.currentSeedId, count, pts);
+
+                const q = query(collection(db, "matches"), where("seedId", "==", window.currentSeedId));
+                const snap = await getDocs(q);
+                const b = writeBatch(db);
+                let pIdx = 0;
+
+                let matches = [];
+                snap.forEach(d => matches.push({ docId: d.id, ...d.data() }));
+                matches.sort((a, b) => a.index - b.index);
+
+                matches.forEach(m => {
+                    const p1 = playerNames[pIdx++] || "Bye";
+                    const p2 = playerNames[pIdx++] || "Bye";
+                    let winner = null, p1Score = 0, p2Score = 0, info = "";
+
+                    if (p2 === "Bye" && p1 !== "Bye") { winner = p1; p1Score = pts; info = "Bye Round"; }
+                    else if (p1 === "Bye" && p2 !== "Bye") { winner = p2; p2Score = pts; info = "Bye Round"; }
+
+                    b.update(doc(db, "matches", m.docId), {
+                        p1, p2, d_p1: p1, d_p2: p2,
+                        winner, d_winner: winner,
+                        p1Score, p2Score, d_p1Score: p1Score, d_p2Score: p2Score,
+                        info, d_info: info
+                    });
+                });
+                await b.commit();
+            } else {
+                // シングル/ダブルエリミネーション (★第6引数: applySeeding でシード分散を有効化)
+                await Logic.generateBracketLogic(window.currentSeedId, count, pts, type, playerNames, hasTierSet);
+            }
+
+            alert(`✅ ${count}名用のツリーを作成し、メンバーをセットしました！${(type !== "SWISS" && hasTierSet) ? "\n(シード権の強者分散アルゴリズムを適用しました)" : ""}`);
+            document.getElementById('entry-manage-modal').style.display = 'none';
+        } catch (e) {
+            console.error(e);
+            alert("作成エラー: " + e.message);
+        }
+    };
+
+    window.importEntriesToBracket = function() {
+        if (currentEntries.length === 0) return alert("エントリーがありません。");
+
+        const checkinOnly = document.getElementById("import-checkin-only").checked;
+        const targetEntries = checkinOnly ? currentEntries.filter(e => e.checkedIn) : currentEntries;
+
+        if (targetEntries.length === 0) return alert(checkinOnly ? "チェックイン済みのプレイヤーがいません。" : "対象プレイヤーがいません。");
+
+        const inputs = Array.from(document.querySelectorAll('.name-input:not([readonly])'));
+        if (inputs.length === 0) {
+            return alert("トーナメント表が作成されていません。先に「ツリー作成」ボタンを押してください。");
+        }
+
+        if (!confirm(`現在のトーナメント表（${inputs.length}枠）に、${targetEntries.length}名のプレイヤーを流し込みますか？\n※現在の入力内容は上書きされます。`)) return;
+
+        inputs.forEach((input, index) => {
+            input.value = index < targetEntries.length ? targetEntries[index].playerName : "";
+            input.dispatchEvent(new Event('change'));
+        });
+
+        alert(`✅ ${Math.min(inputs.length, targetEntries.length)} 名のプレイヤーをトーナメント表にセットしました！`);
+        document.getElementById('entry-manage-modal').style.display = 'none';
+    };
+
+    // ★新規追加: ダミープレイヤー(CPU)追加
+    window.addDummyPlayer = async function() {
+        const name = prompt("ダミープレイヤー(CPU)の名前を入力してください:", "CPU");
+        if (!name) return;
+        try {
+            await addDoc(collection(db, "entries"), {
+                seedId: window.currentSeedId,
+                uid: "dummy_" + Date.now(),
+                playerName: name,
+                contactInfo: "System: ダミープレイヤー",
+                checkedIn: true,
+                createdAt: Date.now()
+            });
+            await window.loadEntries();
+        } catch (e) {
+            alert("追加エラー: " + e.message);
+        }
+    };
+
+    // ★新規追加: 全体アナウンス送信
+    window.sendAnnouncement = async function() {
+        if (!window.currentSeedId) return alert("大会(グループ)を選択してください");
+
+        try {
+            const snap = await getDoc(doc(db, "seeds", window.currentSeedId));
+            if (!snap.exists()) return;
+            const currentMsg = snap.data().announcement || "";
+
+            const msg = prompt("参加者・視聴者全員の画面上部に表示するメッセージを入力してください:\n（空欄にしてOKを押すとアナウンスを消去します）", currentMsg);
+            if (msg === null) return;
+
+            await updateDoc(doc(db, "seeds", window.currentSeedId), {
+                announcement: msg,
+                updatedAt: Date.now()
+            });
+
+            alert(msg ? "📢 全体アナウンスを送信しました！" : "アナウンスを消去しました。");
+        } catch (e) {
+            alert("送信エラー: " + e.message);
+        }
+    };
+
+    // ★新規追加: CSVエクスポート機能
+    window.exportEntriesToCSV = function() {
+        if (currentEntries.length === 0) return alert("出力するエントリーがありません。");
+
+        // BOMを付与してExcelでの日本語文字化けを防ぐ
+        const bom = new Uint8Array([0xEF, 0xBB, 0xBF]);
+
+        let csvContent = "No.,プレイヤー名,連絡先・備考,チェックイン状態,エントリー日時\n";
+
+        currentEntries.forEach((e, index) => {
+            const no = index + 1;
+            const name = `"${(e.playerName || "").replace(/"/g, '""')}"`;
+            const contact = `"${(e.contactInfo || "").replace(/"/g, '""')}"`;
+            const status = e.checkedIn ? "チェックイン済" : "未";
+            const date = new Date(e.createdAt).toLocaleString("ja-JP");
+
+            csvContent += `${no},${name},${contact},${status},${date}\n`;
+        });
+
+        const blob = new Blob([bom, csvContent], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `entry_list_${window.currentSeedId}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    };
+</script>
+</body>
+</html>

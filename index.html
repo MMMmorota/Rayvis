@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rayvis - 視聴者特化型大会管理プラットフォーム</title>
+    <link rel="icon" type="image/png" href="./rayvis_logo_icon.png">
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800&family=Noto+Sans+JP:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        /* 背景テンプレート用 CSS 変数 — body[data-theme] で切替 */
+        :root {
+            --rv-bg:        #0e0e10;
+            --rv-hero-1:    #2a1b4d; /* hero radial inner */
+            --rv-hero-2:    #0e0e10; /* hero radial outer */
+            --rv-text:      #ffffff;
+            --rv-text-sub:  #aaaaaa;
+            --rv-accent:    #9147ff;
+            --rv-accent-2:  #00e676;
+            --rv-card-bg:   #1c1c22;
+            --rv-card-bd:   #333333;
+            --rv-divider:   #333333;
+            --rv-h1-shadow: rgba(191, 148, 255, 0.3);
+        }
+        html[data-theme="ocean"] {
+            --rv-bg: #06121f; --rv-hero-1: #0d3a66; --rv-hero-2: #06121f;
+            --rv-accent: #4fc3f7; --rv-accent-2: #00e6c3;
+            --rv-card-bg: #0e1c2a; --rv-card-bd: #1c3045; --rv-divider: #1c3045;
+            --rv-h1-shadow: rgba(79,195,247,0.35);
+        }
+        html[data-theme="forest"] {
+            --rv-bg: #0a1410; --rv-hero-1: #0d3a26; --rv-hero-2: #0a1410;
+            --rv-accent: #00c853; --rv-accent-2: #b2ff59;
+            --rv-card-bg: #112218; --rv-card-bd: #1f3a2a; --rv-divider: #1f3a2a;
+            --rv-h1-shadow: rgba(0,200,83,0.35);
+        }
+        html[data-theme="sunset"] {
+            --rv-bg: #1a0a08; --rv-hero-1: #5a1a30; --rv-hero-2: #1a0a08;
+            --rv-accent: #ff7043; --rv-accent-2: #ffd54f;
+            --rv-card-bg: #2a1414; --rv-card-bd: #4a2424; --rv-divider: #4a2424;
+            --rv-h1-shadow: rgba(255,112,67,0.35);
+        }
+        html[data-theme="mono"] {
+            --rv-bg: #050505; --rv-hero-1: #1a1a1a; --rv-hero-2: #050505;
+            --rv-accent: #888888; --rv-accent-2: #cccccc;
+            --rv-card-bg: #141414; --rv-card-bd: #2a2a2a; --rv-divider: #2a2a2a;
+            --rv-h1-shadow: rgba(255,255,255,0.2);
+        }
+        html[data-theme="light"] {
+            --rv-bg: #f6f5f1; --rv-hero-1: #e8e0ff; --rv-hero-2: #f6f5f1;
+            --rv-text: #1a1a1a; --rv-text-sub: #555;
+            --rv-accent: #6a3aff; --rv-accent-2: #00a648;
+            --rv-card-bg: #ffffff; --rv-card-bd: #e0ddd5; --rv-divider: #e0ddd5;
+            --rv-h1-shadow: rgba(106,58,255,0.18);
+        }
+
+        body { margin: 0; padding: 0; background: var(--rv-bg); color: var(--rv-text); font-family: 'Noto Sans JP', sans-serif; transition: background .25s, color .25s; }
+        header { padding: 20px 40px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--rv-divider); background: color-mix(in srgb, var(--rv-bg) 92%, transparent); position: sticky; top: 0; z-index: 100; }
+
+        /* ★ロゴのスタイルをキャンバス仕様に合わせる */
+        .logo { display: flex; align-items: center; gap: 8px; cursor: default; user-select: none; }
+        .logo-icon { font-size: 24px; }
+        .logo-text {
+            font-family: 'Montserrat', sans-serif;
+            font-weight: 800;
+            font-size: 28px;
+            letter-spacing: -1px; /* 少し字間を詰める */
+            line-height: 1;
+        }
+        .logo-text .ray { color: var(--rv-text); }
+        .logo-text .vis { color: var(--rv-accent-2); }
+
+        .hero { text-align: center; padding: 120px 20px; background: radial-gradient(circle at 50% 50%, var(--rv-hero-1) 0%, var(--rv-hero-2) 70%); transition: background .25s; }
+        .hero h1 { font-size: 54px; margin: 0 0 20px 0; text-shadow: 0 0 20px var(--rv-h1-shadow); letter-spacing: 2px; }
+        .hero p { font-size: 16px; color: var(--rv-text-sub); margin-bottom: 40px; }
+
+        .btn-primary { background: var(--rv-accent); color: #fff; border: none; padding: 15px 40px; font-size: 16px; font-weight: bold; border-radius: 6px; cursor: pointer; transition: all 0.2s; box-shadow: 0 4px 15px color-mix(in srgb, var(--rv-accent) 30%, transparent); }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 25px color-mix(in srgb, var(--rv-accent) 50%, transparent); filter: brightness(1.1); }
+
+        .tourney-list-section { padding: 60px 40px; max-width: 1200px; margin: 0 auto; }
+        .tourney-list-section h2 { border-left: 4px solid var(--rv-accent-2); padding-left: 15px; margin-bottom: 30px; font-size: 20px; }
+
+        /* === 設定ボタン === */
+        .btn-settings {
+            background: transparent; border: 1px solid var(--rv-card-bd); color: var(--rv-text-sub);
+            width: 36px; height: 36px; border-radius: 50%; cursor: pointer; font-size: 16px;
+            display: inline-flex; align-items: center; justify-content: center;
+            transition: background .15s, color .15s, border-color .15s, transform .15s;
+            margin-right: 12px;
+        }
+        .btn-settings:hover { background: color-mix(in srgb, var(--rv-accent) 14%, transparent); color: var(--rv-text); border-color: var(--rv-accent); transform: rotate(40deg); }
+
+        /* === 設定モーダル === */
+        .rv-settings-modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.7); z-index: 4500; align-items: center; justify-content: center; }
+        .rv-settings-modal.open { display: flex; }
+        .rv-settings-box {
+            background: var(--rv-card-bg); border: 1px solid var(--rv-card-bd); border-radius: 10px;
+            width: 480px; max-width: 95%; max-height: 90vh; overflow: auto;
+            color: var(--rv-text); box-shadow: 0 12px 36px rgba(0,0,0,.6);
+        }
+        .rv-settings-head { padding: 16px 20px; border-bottom: 1px solid var(--rv-divider); display: flex; justify-content: space-between; align-items: center; }
+        .rv-settings-head h3 { margin: 0; font-size: 16px; }
+        .rv-settings-head button { background: transparent; border: none; color: var(--rv-text-sub); font-size: 22px; cursor: pointer; line-height: 1; padding: 0 4px; }
+        .rv-settings-body { padding: 20px; display: flex; flex-direction: column; gap: 20px; }
+        .rv-set-section label { display: block; font-size: 12px; font-weight: bold; color: var(--rv-text-sub); margin-bottom: 8px; letter-spacing: .04em; }
+        .rv-set-section select { width: 100%; padding: 9px 10px; background: var(--rv-bg); color: var(--rv-text); border: 1px solid var(--rv-card-bd); border-radius: 6px; font-size: 13px; }
+        .rv-theme-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+        .rv-theme-card {
+            position: relative; cursor: pointer; padding: 0; background: #000;
+            border: 2px solid var(--rv-card-bd); border-radius: 8px; overflow: hidden;
+            transition: border-color .15s, transform .15s;
+        }
+        .rv-theme-card:hover { transform: translateY(-2px); }
+        .rv-theme-card.active { border-color: var(--rv-accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--rv-accent) 50%, transparent); }
+        .rv-theme-preview { height: 56px; }
+        .rv-theme-label { padding: 6px 8px; font-size: 11px; text-align: center; background: rgba(0,0,0,.4); color: var(--rv-text); }
+        .rv-set-foot { padding: 14px 20px; border-top: 1px solid var(--rv-divider); display: flex; justify-content: flex-end; gap: 10px; }
+        .rv-set-foot button { padding: 8px 16px; border-radius: 5px; font-size: 13px; cursor: pointer; border: none; font-weight: bold; }
+        .rv-btn-close { background: var(--rv-card-bd); color: var(--rv-text); }
+        .rv-btn-apply { background: var(--rv-accent); color: #fff; }
+    </style>
+
+    <!-- 共有テーマ (data-theme 即時適用 + CSS 変数注入 + window.rayvisTheme API) -->
+    <script type="module" src="./js/theme.js"></script>
+</head>
+<body>
+
+    <header>
+        <div class="logo">
+            <span class="logo-icon">🏆</span>
+            <span class="logo-text"><span class="ray">Ray</span><span class="vis">vis</span></span>
+        </div>
+
+        <div id="auth-area" style="display:flex; align-items:center;">
+            <button class="btn-settings" title="設定" onclick="document.getElementById('rv-settings-modal').classList.add('open')">⚙</button>
+            <button id="btn-login" class="btn-primary" style="padding: 8px 20px; font-size: 13px;">ログイン / 登録</button>
+            <div id="user-info" style="display: none; align-items: center; gap: 15px;">
+                <span id="user-name" style="font-weight: bold; color: var(--rv-accent-2); font-size: 14px;"></span>
+                <a href="dashboard.html" class="btn-primary" style="padding: 8px 16px; font-size: 13px; background: #333; box-shadow: none; text-decoration: none; display: inline-flex; align-items: center; justify-content: center;">ダッシュボードへ</a>
+                <button id="btn-logout" style="background: transparent; border: 1px solid #555; color: #aaa; padding: 7px 16px; border-radius: 4px; cursor: pointer; font-size: 13px; transition: 0.2s;">ログアウト</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 設定モーダル -->
+    <div id="rv-settings-modal" class="rv-settings-modal" onclick="if(event.target===this) this.classList.remove('open')">
+        <div class="rv-settings-box">
+            <div class="rv-settings-head">
+                <h3>⚙ 設定</h3>
+                <button onclick="document.getElementById('rv-settings-modal').classList.remove('open')">×</button>
+            </div>
+            <div class="rv-settings-body">
+                <div class="rv-set-section">
+                    <label>🌐 言語 (Language)</label>
+                    <select id="rv-set-lang">
+                        <option value="ja">日本語</option>
+                        <option value="en">English</option>
+                        <option value="zh">中文</option>
+                    </select>
+                    <div style="font-size:10px; color:var(--rv-text-sub); margin-top:6px; opacity:.7;">※ 多言語対応は今後実装予定です</div>
+                </div>
+
+                <div class="rv-set-section">
+                    <label>🎨 背景テンプレート</label>
+                    <div class="rv-theme-grid" id="rv-theme-grid">
+                        <!-- JS で挿入 -->
+                    </div>
+                </div>
+            </div>
+            <div class="rv-set-foot">
+                <button class="rv-btn-close" onclick="document.getElementById('rv-settings-modal').classList.remove('open')">閉じる</button>
+                <button class="rv-btn-apply" id="rv-set-apply">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="hero">
+        <h1>視聴者特化型大会サイト。</h1>
+        <p>大会プラットフォーム。</p>
+        <button class="btn-primary" onclick="document.getElementById('btn-login').click()">大会を主催する</button>
+    </div>
+
+    <div class="tourney-list-section">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:18px;">
+            <h2 style="margin:0; border-left:4px solid var(--rv-accent-2); padding-left:15px; font-size:20px;">🔥 現在開催中・募集中の大会</h2>
+            <div style="display:flex; align-items:center; gap:10px; flex:1; min-width:240px; max-width:480px;">
+                <div style="position:relative; flex:1;">
+                    <span style="position:absolute; left:12px; top:50%; transform:translateY(-50%); color:var(--rv-text-sub); font-size:14px; pointer-events:none;">🔍</span>
+                    <input id="rv-tourney-search" type="text" placeholder="大会名・タグで検索 (例: 格ゲー)" autocomplete="off"
+                        style="width:100%; padding:10px 36px 10px 36px; background:var(--rv-card-bg); border:1px solid var(--rv-card-bd); color:var(--rv-text); border-radius:6px; font-size:14px; outline:none; box-sizing:border-box; transition:border-color .15s, box-shadow .15s;">
+                    <button id="rv-tourney-search-clear" title="クリア" style="display:none; position:absolute; right:8px; top:50%; transform:translateY(-50%); background:transparent; border:none; color:var(--rv-text-sub); font-size:16px; cursor:pointer; padding:2px 6px;">×</button>
+                </div>
+            </div>
+        </div>
+        <div id="rv-tourney-tag-filters" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:16px; min-height:0;"></div>
+        <div id="rv-tourney-result-summary" style="font-size:11px; color:var(--rv-text-sub); margin-bottom:12px; display:none;"></div>
+        <div id="public-tourney-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px;">
+            <div style="color: #666; text-align: center; padding: 50px; background: var(--rv-card-bg); border-radius: 8px; grid-column: 1/-1;">
+                読み込み中...
+            </div>
+        </div>
+    </div>
+
+    <style>
+        #rv-tourney-search:focus { border-color: var(--rv-accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--rv-accent) 25%, transparent); }
+        .rv-card-tag { display:inline-flex; align-items:center; gap:3px; padding:1px 7px; border-radius:10px; background: color-mix(in srgb, var(--rv-accent) 14%, transparent); color: var(--rv-accent); font-size:10px; font-weight:bold; line-height:1.6; cursor:pointer; transition: filter .12s; }
+        .rv-card-tag:hover { filter: brightness(1.25); }
+        .rv-filter-chip { padding:4px 10px; border-radius:14px; background: color-mix(in srgb, var(--rv-accent) 14%, transparent); color: var(--rv-accent); border: 1px solid var(--rv-accent); font-size:12px; cursor:pointer; display:inline-flex; align-items:center; gap:6px; }
+        .rv-filter-chip button { background:transparent; border:none; color:inherit; font-size:14px; cursor:pointer; line-height:1; padding:0; }
+    </style>
+
+    <div id="login-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.85); z-index:4000; align-items:center; justify-content:center;">
+        <div style="background:#1c1c22; border:1px solid #444; border-radius:8px; width:360px; padding:30px; text-align:center; box-shadow:0 10px 30px rgba(0,0,0,0.8);">
+            <h3 style="margin:0 0 20px 0; color:#fff; font-size:20px;">ログイン / 新規登録</h3>
+
+            <button onclick="window.loginWithProvider('x')" style="width:100%; padding:14px; margin-bottom:12px; background:#000; color:#fff; border:1px solid #555; border-radius:6px; font-weight:bold; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:10px; transition:0.2s;" onmouseover="this.style.background='#111'" onmouseout="this.style.background='#000'">
+                <span style="font-size:18px;">𝕏</span> X (Twitter) で続ける
+            </button>
+
+            <button onclick="window.loginWithProvider('google')" style="width:100%; padding:14px; margin-bottom:20px; background:#fff; color:#000; border:none; border-radius:6px; font-weight:bold; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:10px; transition:0.2s;" onmouseover="this.style.background='#eee'" onmouseout="this.style.background='#fff'">
+                <span style="font-size:18px; color:#ea4335;">G</span> Google で続ける
+            </button>
+
+            <button onclick="document.getElementById('login-modal').style.display='none'" style="background:transparent; border:none; color:#888; cursor:pointer; font-size:12px; text-decoration:underline;">キャンセル</button>
+        </div>
+    </div>
+
+    <!-- ⚙ 設定モーダルの動作 (テーマ選択 / 言語プレースホルダ) -->
+    <script>
+    (function(){
+        const THEMES = [
+            { id: "default", label: "Default 紫" },
+            { id: "ocean",   label: "Ocean 青" },
+            { id: "forest",  label: "Forest 緑" },
+            { id: "sunset",  label: "Sunset 橙" },
+            { id: "mono",    label: "Mono 黒" },
+            { id: "light",   label: "Light 明" }
+        ];
+        const THEME_PREVIEW = {
+            default: "linear-gradient(135deg, #2a1b4d 0%, #0e0e10 70%)",
+            ocean:   "linear-gradient(135deg, #0d3a66 0%, #06121f 70%)",
+            forest:  "linear-gradient(135deg, #0d3a26 0%, #0a1410 70%)",
+            sunset:  "linear-gradient(135deg, #5a1a30 0%, #1a0a08 70%)",
+            mono:    "linear-gradient(135deg, #1a1a1a 0%, #050505 70%)",
+            light:   "linear-gradient(135deg, #e8e0ff 0%, #f6f5f1 70%)"
+        };
+
+        function getTheme(){ try { return localStorage.getItem("rayvis_app_theme") || "default"; } catch(e){ return "default"; } }
+        function getLang() { try { return localStorage.getItem("rayvis_app_lang")  || "ja"; } catch(e){ return "ja"; } }
+        function applyTheme(t){
+            if (t === "default") document.documentElement.removeAttribute("data-theme");
+            else document.documentElement.setAttribute("data-theme", t);
+        }
+
+        // 初期適用 (head 早期 script が既に反映済みだが念のため)
+        applyTheme(getTheme());
+
+        // テーマグリッド構築
+        const grid = document.getElementById("rv-theme-grid");
+        let pending = getTheme();
+        function renderGrid(){
+            if (!grid) return;
+            grid.innerHTML = THEMES.map(t => `
+                <div class="rv-theme-card${t.id===pending?' active':''}" data-theme="${t.id}">
+                    <div class="rv-theme-preview" style="background:${THEME_PREVIEW[t.id]};"></div>
+                    <div class="rv-theme-label">${t.label}</div>
+                </div>
+            `).join('');
+            grid.querySelectorAll(".rv-theme-card").forEach(card => {
+                card.addEventListener("click", () => {
+                    pending = card.dataset.theme;
+                    grid.querySelectorAll(".rv-theme-card").forEach(c => c.classList.toggle("active", c.dataset.theme === pending));
+                    applyTheme(pending); // ライブプレビュー
+                });
+            });
+        }
+
+        // モーダルが開かれた時に値を反映
+        const modal = document.getElementById("rv-settings-modal");
+        if (modal) {
+            const obs = new MutationObserver(() => {
+                if (modal.classList.contains("open")) {
+                    pending = getTheme();
+                    const langSel = document.getElementById("rv-set-lang");
+                    if (langSel) langSel.value = getLang();
+                    renderGrid();
+                }
+            });
+            obs.observe(modal, { attributes: true, attributeFilter: ["class"] });
+        }
+
+        // 保存
+        const btnApply = document.getElementById("rv-set-apply");
+        if (btnApply) {
+            btnApply.addEventListener("click", () => {
+                try { localStorage.setItem("rayvis_app_theme", pending); } catch(e){}
+                const langSel = document.getElementById("rv-set-lang");
+                if (langSel) { try { localStorage.setItem("rayvis_app_lang", langSel.value); } catch(e){} }
+                applyTheme(pending);
+                document.getElementById("rv-settings-modal").classList.remove("open");
+            });
+        }
+
+        // キャンセル (× / 閉じる / 背景クリック) でライブプレビューを元に戻す
+        function rollback(){ applyTheme(getTheme()); pending = getTheme(); }
+        const closeBtns = document.querySelectorAll('#rv-settings-modal .rv-btn-close, #rv-settings-modal .rv-settings-head button');
+        closeBtns.forEach(b => b.addEventListener("click", rollback));
+        modal.addEventListener("click", (e) => { if (e.target === modal) rollback(); });
+    })();
+    </script>
+
+    <script type="module">
+        import { auth, db } from "./js/config.js";
+        // ★修正: TwitterAuthProvider を追加インポート
+        import { signInWithPopup, GoogleAuthProvider, TwitterAuthProvider, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-auth.js";
+        import { doc, setDoc, collection, query, where, getDocs } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore.js";
+
+        const btnLogin = document.getElementById("btn-login");
+        const btnLogout = document.getElementById("btn-logout");
+        const userInfo = document.getElementById("user-info");
+        const userName = document.getElementById("user-name");
+
+        // ログアウトボタンのホバーエフェクト
+        btnLogout.addEventListener('mouseover', () => { btnLogout.style.borderColor = '#e91916'; btnLogout.style.color = '#e91916'; });
+        btnLogout.addEventListener('mouseout', () => { btnLogout.style.borderColor = '#555'; btnLogout.style.color = '#aaa'; });
+
+        // ログインボタンを押したらモーダルを開く
+        btnLogin.addEventListener("click", () => {
+            document.getElementById('login-modal').style.display = 'flex';
+        });
+
+        // ★追加: 選択されたプロバイダでログインする処理
+        window.loginWithProvider = async function(providerName) {
+            let provider;
+            if (providerName === 'google') {
+                provider = new GoogleAuthProvider();
+            } else if (providerName === 'x') {
+                provider = new TwitterAuthProvider();
+            }
+
+            try {
+                const result = await signInWithPopup(auth, provider);
+                const user = result.user;
+
+                await setDoc(doc(db, "users", user.uid), {
+                    uid: user.uid,
+                    displayName: user.displayName,
+                    email: user.email || "",
+                    provider: providerName,
+                    photoURL: user.photoURL || "",
+                    lastLogin: Date.now()
+                }, { merge: true });
+
+                location.href = "dashboard.html";
+
+            } catch (error) {
+                console.error("ログインエラー:", error);
+                alert("ログインに失敗しました: " + error.message);
+            }
+        };
+
+        // ログアウト処理
+        btnLogout.addEventListener("click", () => {
+            signOut(auth).then(() => {
+                location.reload(); 
+            });
+        });
+
+        // ログイン状態の監視
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                btnLogin.style.display = "none";
+                userInfo.style.display = "flex";
+                userName.innerText = user.displayName + " さん";
+                
+                const heroBtn = document.querySelector('.hero .btn-primary');
+                if (heroBtn) {
+                    heroBtn.innerText = "ダッシュボードへ進む";
+                    heroBtn.onclick = () => location.href = "dashboard.html";
+                }
+            } else {
+                btnLogin.style.display = "block";
+                userInfo.style.display = "none";
+                
+                const heroBtn = document.querySelector('.hero .btn-primary');
+                if (heroBtn) {
+                    heroBtn.innerText = "大会を主催する";
+                    heroBtn.onclick = () => document.getElementById('btn-login').click();
+                }
+            }
+        });
+
+        // 検索・フィルタ用キャッシュとアクティブフィルタ
+        let allPublicTournaments = [];
+        let activeTagFilters = new Set();
+
+        function normalize(s) { return String(s || "").toLowerCase().trim(); }
+
+        function applyFilters() {
+            const grid = document.getElementById("public-tourney-grid");
+            const summary = document.getElementById("rv-tourney-result-summary");
+            const q = normalize(document.getElementById("rv-tourney-search").value);
+            const tags = [...activeTagFilters];
+
+            let list = allPublicTournaments.slice();
+
+            if (q) {
+                list = list.filter(t => {
+                    const name = normalize(t.name);
+                    const tagBag = (t.searchTags || []).map(normalize);
+                    const share = normalize(t.shareHashtag);
+                    return name.includes(q) || tagBag.some(tg => tg.includes(q)) || share.includes(q);
+                });
+            }
+            if (tags.length > 0) {
+                list = list.filter(t => {
+                    const tagBag = (t.searchTags || []).map(normalize);
+                    return tags.every(tg => tagBag.includes(normalize(tg)));
+                });
+            }
+
+            // 結果サマリと検索状態のクリアボタン
+            const clearBtn = document.getElementById("rv-tourney-search-clear");
+            if (clearBtn) clearBtn.style.display = q ? "block" : "none";
+            if (summary) {
+                if (q || tags.length > 0) {
+                    summary.style.display = "block";
+                    summary.textContent = `🔎 ${list.length}件ヒット (全${allPublicTournaments.length}件中)`;
+                } else {
+                    summary.style.display = "none";
+                }
+            }
+
+            grid.innerHTML = "";
+            if (allPublicTournaments.length === 0) {
+                grid.innerHTML = "<div style='color: var(--rv-text-sub); text-align: center; padding: 50px; background: var(--rv-card-bg); border:1px solid var(--rv-card-bd); border-radius: 8px; grid-column: 1/-1;'>現在、公開されている大会はありません。</div>";
+                return;
+            }
+            if (list.length === 0) {
+                grid.innerHTML = "<div style='color: var(--rv-text-sub); text-align: center; padding: 50px; background: var(--rv-card-bg); border:1px solid var(--rv-card-bd); border-radius: 8px; grid-column: 1/-1;'>条件に一致する大会が見つかりませんでした。</div>";
+                return;
+            }
+            list.forEach(t => renderTourneyCard(grid, t));
+        }
+
+        function renderFilterChips() {
+            const wrap = document.getElementById("rv-tourney-tag-filters");
+            if (!wrap) return;
+            wrap.innerHTML = "";
+            if (activeTagFilters.size === 0) return;
+            [...activeTagFilters].forEach(tag => {
+                const chip = document.createElement("span");
+                chip.className = "rv-filter-chip";
+                chip.innerHTML = `<span>#${tag}</span><button title="解除" aria-label="解除">×</button>`;
+                chip.querySelector("button").addEventListener("click", () => {
+                    activeTagFilters.delete(tag);
+                    renderFilterChips();
+                    applyFilters();
+                });
+                wrap.appendChild(chip);
+            });
+        }
+
+        function addTagFilter(tag) {
+            const t = String(tag || "").trim();
+            if (!t) return;
+            activeTagFilters.add(t);
+            renderFilterChips();
+            applyFilters();
+        }
+        window.rvAddTagFilter = addTagFilter; // タグチップから呼ばれる
+
+        function renderTourneyCard(grid, t) {
+                    const dateStr = t.createdAt ? new Date(t.createdAt).toLocaleDateString("ja-JP") : "日付不明";
+                    const typeText = t.type === "DOUBLE" ? "ダブルエリミネーション" : (t.type === "SWISS" ? "スイスドロー" : "シングルエリミネーション");
+
+                    const thumbUrl = t.coverImageUrl || "";
+                    const hasImage = thumbUrl && thumbUrl.trim() !== "";
+
+                    const card = document.createElement("div");
+                    card.style.cssText = "background: var(--rv-card-bg); border: 1px solid var(--rv-card-bd); border-radius: 8px; overflow: hidden; transition: 0.2s; display: flex; flex-direction: column;";
+                    card.onmouseover = () => { card.style.borderColor = "var(--rv-accent)"; card.style.transform = "translateY(-3px)"; card.style.boxShadow = "0 6px 15px rgba(0,0,0,0.5)"; };
+                    card.onmouseout = () => { card.style.borderColor = "var(--rv-card-bd)"; card.style.transform = "translateY(0)"; card.style.boxShadow = "none"; };
+
+                    const imageHtml = hasImage
+                        ? `<img src="${thumbUrl}" alt="thumbnail" style="width: 100%; height: 140px; background: #111; object-fit: cover; border-bottom: 1px solid var(--rv-card-bd);">`
+                        : `<div style="width: 100%; height: 140px; background: linear-gradient(135deg, var(--rv-hero-1) 0%, var(--rv-card-bg) 100%); display: flex; align-items: center; justify-content: center; font-size: 36px; color: var(--rv-card-bd); border-bottom: 1px solid var(--rv-card-bd);">🏆</div>`;
+
+                    // 検索タグ (最大 4 件・残りは +N 表示)
+                    const allTags = Array.isArray(t.searchTags) ? t.searchTags.filter(Boolean) : [];
+                    const SHOW = 4;
+                    let tagsHtml = "";
+                    if (allTags.length > 0) {
+                        const shown = allTags.slice(0, SHOW);
+                        const overflow = allTags.length - shown.length;
+                        const escAttr = s => String(s).replace(/"/g, '&quot;');
+                        tagsHtml = `<div style="display:flex; flex-wrap:wrap; gap:4px; margin-bottom:10px;">` +
+                            shown.map(tg =>
+                                `<span class="rv-card-tag" title="このタグで絞り込み" onclick="event.preventDefault(); event.stopPropagation(); window.rvAddTagFilter('${escAttr(tg)}')">#${tg.replace(/[<>&]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]))}</span>`
+                            ).join("") +
+                            (overflow > 0 ? `<span style="font-size:10px; color:var(--rv-text-sub); align-self:center;">+${overflow}</span>` : "") +
+                            `</div>`;
+                    }
+
+                    card.innerHTML = `
+                        ${imageHtml}
+                        <div style="padding: 20px; display: flex; flex-direction: column; flex: 1;">
+                            <h3 style="font-size: 18px; font-weight: bold; margin: 0 0 10px 0; color: var(--rv-text); word-break: break-all;">${t.name}</h3>
+                            <div style="font-size: 12px; color: var(--rv-text-sub); margin-bottom: 10px; display: flex; gap: 10px;">
+                                <span style="background: color-mix(in srgb, var(--rv-accent) 14%, transparent); color: var(--rv-accent); padding: 2px 6px; border-radius: 4px; font-weight: bold;">${typeText}</span>
+                                <span>📅 ${dateStr}</span>
+                            </div>
+                            ${tagsHtml}
+                            <div style="margin-top: auto; border-top: 1px dashed var(--rv-card-bd); padding-top: 15px; display: flex; gap: 8px;">
+                                <a href="detail.html?id=${t.id}" style="flex: 1; text-align: center; background: color-mix(in srgb, var(--rv-card-bd) 60%, transparent); color: var(--rv-text); text-decoration: none; padding: 10px 0; border-radius: 4px; font-weight: bold; font-size: 13px; transition: 0.2s; border: 1px solid var(--rv-card-bd);">
+                                    📄 概要
+                                </a>
+                                <a href="viewer.html?id=${t.id}" style="flex: 1; text-align: center; background: var(--rv-accent); color: #fff; text-decoration: none; padding: 10px 0; border-radius: 4px; font-weight: bold; font-size: 13px; transition: 0.2s;">
+                                    📺 視聴する
+                                </a>
+                            </div>
+                        </div>
+                    `;
+                    grid.appendChild(card);
+        }
+
+        // 検索バーのイベント
+        (function bindSearchUI(){
+            const inp = document.getElementById("rv-tourney-search");
+            const clr = document.getElementById("rv-tourney-search-clear");
+            if (inp) inp.addEventListener("input", () => applyFilters());
+            if (clr) clr.addEventListener("click", () => {
+                inp.value = "";
+                applyFilters();
+                inp.focus();
+            });
+        })();
+
+        // 公開大会の一覧を取得して表示する関数
+        async function loadPublicTournaments() {
+            const grid = document.getElementById("public-tourney-grid");
+            try {
+                // ★ isPublic が true の大会だけを取得
+                const q = query(collection(db, "seeds"), where("isPublic", "==", true));
+                const snap = await getDocs(q);
+
+                const list = [];
+                snap.forEach(d => list.push({ id: d.id, ...d.data() }));
+
+                // 新しい順にソート
+                list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+                allPublicTournaments = list;
+
+                applyFilters();
+            } catch (error) {
+                console.error("大会一覧の取得エラー:", error);
+                if (error.message && error.message.includes("requires an index")) {
+                    grid.innerHTML = "<div style='color: #ff9800; grid-column: 1/-1; text-align:center;'>⚠️ データベースの設定(インデックス)を構築中です。開発者ツール(F12)のコンソールからURLをクリックして構築してください。</div>";
+                } else {
+                    grid.innerHTML = "<div style='color: #e91916; grid-column: 1/-1; text-align:center;'>大会の読み込みに失敗しました。</div>";
+                }
+            }
+        }
+
+        // ページ読み込み時に実行
+        loadPublicTournaments();
+    </script>
+    <script type="module" src="./js/miniPlayer.js"></script>
+</body>
+</html>

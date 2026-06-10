@@ -1,0 +1,33 @@
+# --- Node / Vite ---
+node_modules/
+dist/
+.vite/
+
+# --- ログ・OS ---
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+
+# --- IDE ---
+.vscode/
+.idea/
+*.swp
+
+# --- 環境変数 (将来用) ---
+.env
+.env.local
+.env.*.local
+
+# --- Firebase 認証情報 (公開禁止) ---
+js/config.js
+
+# --- 設計作業メモ (任意) ---
+cells.jsx
+cells.css
+design-canvas.jsx
+match cell variations.html
+
+# --- ローカルメモ ---
+TODO.local.md
+NOTES.local.md

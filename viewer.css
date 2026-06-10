@@ -1,0 +1,3883 @@
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700&family=Roboto+Mono:wght@500&display=swap');
+
+
+/* 全体のフォントを変更 */
+body {
+    font-family: 'Noto Sans JP', sans-serif !important;
+}
+/* 数字（スコアなど）は等幅フォントで見やすく */
+.p-score, .zoom-label {
+    font-family: 'Roboto Mono', monospace !important;
+}
+
+
+/* =========================================
+   🎨 基本設定 & カラー変数定義
+========================================= */
+:root {
+    --color-winners: #ffffff;
+    --color-losers: #448aff;
+    --color-final: #ff2a2a;
+}
+
+body { 
+    margin: 0; padding: 0; 
+    background-color: transparent; /* ★ここを #0e0e10 から transparent に書き換え */
+    color: #efeff1; 
+    font-family: 'Helvetica Neue', Arial, sans-serif; 
+    height: 100vh; 
+    display: flex; flex-direction: column; overflow: hidden; 
+}
+* { box-sizing: border-box; }
+button, input { font-family: inherit; outline: none; }
+
+#static-bg {
+    position: fixed;
+    top: 0; left: 0; width: 100%; height: 100%;
+    z-index: -10;
+    background: #000;
+    overflow: hidden;
+}
+
+
+#bg-video, .bg-iframe, #bg-image,#bg-image-blur {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%); /* 常に中心基準 */
+    z-index: 0;
+}
+.bg-iframe {
+    background: transparent;
+    pointer-events: none;
+    z-index: 0;
+}
+
+/* ▼▼▼ 【重要】ここが抜けていました！追加してください ▼▼▼ */
+#bg-image {
+    width: 100%; 
+    height: 100%;
+    background-position: center center;
+    background-repeat: no-repeat;
+    z-index: 0; /* ぼかしより手前 */
+}
+
+#bg-image-blur {
+    width: 100%; height: 100%;
+    background-position: center center;
+    background-repeat: no-repeat;
+    background-size: cover; /* 常に画面を埋める */
+    filter: blur(30px) brightness(0.5); /* 強くぼかして暗くする */
+    z-index: -1; /* メイン画像より奥 */
+    display: none; /* JSで制御 */
+    transform: translate(-50%, -50%) scale(1.2); /* 端のボケ漏れ防止で少し拡大 */
+}
+
+.bg-youtube-blur-mode {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background-size: cover;
+    background-position: center;
+    
+    /* 強くぼかす */
+    filter: blur(30px) brightness(0.6);
+    
+    transform: scale(1.3); /* 端のぼけ漏れ防止 */
+    z-index: 1; /* 動画より奥 */
+}
+
+/* ★追加: 万が一の外部MP4直リンク用（保存はしないがURL入力は可能にする場合） */
+
+#bg-overlay { 
+    position: absolute; 
+    top: 0; 
+    left: 0; 
+    width: 100%; 
+    height: 100%; 
+    /*background: rgba(0, 0, 0, 0.5); */ /* 50%の黒フィルター */
+    z-index: 1; 
+    pointer-events: none; 
+}
+
+
+/* =========================================
+   モードA: cover (画面を埋める・トリミングあり)
+   ========================================= */
+
+/* MP4/画像 */
+.mode-cover #bg-video{
+    width: 100%; height: 100%;
+    object-fit: cover; /* 隙間なく埋める */
+}
+
+.mode-cover #bg-image {
+    background-size: cover;
+}
+
+/* YouTube (強制全画面拡大) */
+.mode-cover .bg-iframe {
+    width: 100vw;
+    height: 56.25vw; 
+    min-height: 100vh;
+    min-width: 177.78vh;
+    max-width: none;
+    max-height: none;
+    aspect-ratio: auto;
+}
+
+/* =========================================
+   モードB: contain (全体を表示・黒帯あり)
+   ========================================= */
+
+/* MP4/画像 */
+.mode-contain #bg-video{
+    width: 100%; height: 100%;
+    object-fit: contain; /* 全体が収まるようにする */
+}
+
+.mode-contain #bg-image {
+    width: 100%; height: 100%;
+    background-size: contain;
+}
+/* YouTube (画面内に収める) */
+.mode-contain .bg-iframe {
+    width: 100%;
+    height: 100%;
+    /* YouTubeプレイヤー自体がアスペクト比調整機能を持っているので、
+       枠を100%にしておけば、プレイヤーが勝手に黒帯を入れてくれます。
+    */
+    max-width: 100%;
+    max-height: 100%;
+}
+
+/* ▼▼▼ 追加: ぼかし背景用の動画スタイル ▼▼▼ */
+#bg-video-blur {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    
+    /* 画面いっぱいに引き伸ばす */
+    object-fit: cover;
+    
+    /* ぼかしと明るさ調整（メインを引き立てるため暗くする） */
+    filter: blur(20px) brightness(0.4);
+    
+    /* メイン動画より奥に配置 */
+    z-index: -2; 
+    
+    /* 少し拡大して、ぼかしの端っこが見えないようにする */
+    transform: scale(1.1);
+}
+
+#main-content { 
+    flex: 1; 
+    position: relative; 
+    background: transparent; 
+    padding-bottom: 0; /* 余白も削除 */
+    touch-action: none; 
+    
+    /* ▼▼▼ 変更: 全体スクロールを止める ▼▼▼ */
+    overflow: hidden; 
+}
+#player-wrapper { width: 100%; height: 55vh; background: #000; /*display: flex;*/display: none; flex-shrink: 0; position: relative; z-index: 100; box-shadow: 0 4px 10px rgba(0,0,0,0.5); transition: height 0.3s ease; }
+#video-area { flex: 1; height: 100%; background: #000; position: relative; }
+#twitch-embed { width: 100%; height: 100%; }
+#chat-area { width: 340px; height: 100%; background: #18181b; border-left: 1px solid #333; flex-shrink: 0; transition: width 0.3s ease; }
+#twitch-chat-embed { width: 100%; height: 100%; border: none; }
+body.chat-hidden #chat-area { width: 0; border-left: none; overflow: hidden; }
+
+body.theater-mode #player-wrapper { height: 100vh; position: fixed; top: 0; left: 0; z-index: 9999; }
+body.theater-mode .info-bar, body.theater-mode .sub-nav, body.theater-mode #main-content, body.theater-mode #bracket-menu-wrapper { display: none; }
+/*
+.theater-exit-btn { display: none; position: absolute; top: 20px; right: 20px; z-index: 10000; background: rgba(0, 0, 0, 0.6); color: #fff; border: 1px solid rgba(255, 255, 255, 0.3); padding: 10px 20px; border-radius: 4px; cursor: pointer; font-weight: bold; opacity: 0; pointer-events: none; transition: 0.3s; }
+*/
+.theater-exit-btn {
+    /* position: absolute; ← 削除 */
+    /* top: 20px; right: 20px; ← 削除 */
+    
+    /* 表示制御は既存のまま */
+    display: none;
+    /* ... その他の装飾 ... */
+}
+
+
+body.theater-mode .theater-exit-btn { display: block; }
+
+.theater-exit-btn:hover { background: rgba(145, 71, 255, 0.8); }
+/*
+body.theater-mode .theater-exit-btn { display: block; }
+*/
+body.theater-mode #video-area:hover .theater-exit-btn { opacity: 1; pointer-events: auto; }
+.info-bar { 
+    background: rgba(24, 24, 27, 0.9) !important; /* 背景色 */
+    border-bottom: 1px solid #333; 
+    
+    display: flex !important; 
+    align-items: center !important; 
+    justify-content: space-between !important; 
+    
+    /* ★重要: 高さは自動(auto)にして、ボタンが折り返しても背景が伸びるようにする */
+    height: auto !important; 
+    min-height: 50px !important; 
+    
+    /* 幅が狭い時は折り返しを許可する */
+    flex-wrap: wrap !important;
+    gap: 10px !important; 
+    
+    padding: 5px 15px !important;
+    
+    flex-shrink: 0; 
+    z-index: 100; 
+    position: relative !important;
+}
+.mode-tabs { display: flex; gap: 20px; height: 100%; }
+.mode-btn { background: transparent; border: none; color: #777; font-weight: bold; font-size: 14px; cursor: pointer; height: 100%; border-bottom: 3px solid transparent; display: flex; align-items: center; gap: 5px; }
+.mode-btn.active { color: #fff; border-bottom-color: #9147ff; }
+.mode-btn.hidden { display: none !important; }
+/* ボタン類が並んでいるエリアも、内部で折り返せるようにする */
+.controls-area {
+    display: flex !important;
+    align-items: center !important;
+    gap: 10px !important;
+    flex-wrap: wrap !important;
+    
+    /* ★修正: 余計な幅指定(width:100%)を削除し、右寄せにする */
+    width: auto !important;
+    margin-left: auto !important;
+    justify-content: flex-end !important;
+    
+    margin-top: 0 !important; /* 余計な隙間も削除 */
+}
+.status-text {
+    font-size: 12px;
+    color: #bf94ff;
+    font-weight: bold;
+    margin-right: 10px;
+    max-width: 280px;
+    overflow: hidden;
+    white-space: nowrap;
+    flex-shrink: 1;
+    min-width: 0;
+    position: relative;
+}
+.status-text-inner {
+    display: inline-block;
+    white-space: nowrap;
+}
+.status-text.scrolling .status-text-inner {
+    animation: marquee-scroll 8s linear infinite;
+    padding-right: 60px; /* テキスト間のギャップ */
+}
+@keyframes marquee-scroll {
+    0%   { transform: translateX(0); }
+    100% { transform: translateX(-50%); }
+}
+.ctrl-btn { background: #2a2a2a; color: #ccc; border: 1px solid #444; padding: 6px 12px; font-size: 11px; border-radius: 4px; cursor: pointer; transition: 0.2s; }
+.ctrl-btn.active { background: #444; color: #fff; border-color: #9147ff; }
+.zoom-control { display: flex; align-items: center; gap: 5px; margin-right: 15px; padding-right: 15px; border-right: 1px solid #333; }
+.zoom-range { width: 80px; }
+.zoom-label { font-size: 11px; color: #777; width: 35px; text-align: right; }
+
+.sub-nav {
+    border-bottom: none !important;
+    flex: 1;
+    height: 100%;
+    padding-right: 50px; /* ボタンの裏に文字が隠れないように */
+
+    /* ▼▼▼ ここが重要：中身（タブ）を横並びにする設定 ▼▼▼ */
+    display: flex;
+    align-items: center;     /* 上下中央揃え */
+    overflow-x: auto;        /* タブが多い時は横スクロール */
+    overflow-y: hidden;
+    white-space: nowrap;     /* 折り返し防止 */
+}
+
+/* （おまけ）スクロールバーを隠してスッキリさせる設定 */
+.sub-nav::-webkit-scrollbar {
+    height: 0px;
+    background: transparent;
+}
+
+.sub-tab { padding: 8px 16px; margin-right: 5px; color: #aaa; font-size: 12px; cursor: pointer; border-radius: 4px; background: transparent; transition: 0.2s; white-space: nowrap; }
+.sub-tab:hover { background: #2a2a2a; }
+.sub-tab.active { background: #333; color: #fff; font-weight: bold; box-shadow: inset 0 -2px 0 #9147ff; }
+
+#menu-toggle-btn {
+    background: transparent !important;
+    border: none !important;
+    color: #aaa !important; /* 文字は見やすく */
+    text-shadow: 0 1px 3px rgba(0,0,0,0.8); /* 背景が明るくても読めるように影をつける */
+}
+#menu-toggle-btn:hover {
+    color: #fff !important;
+    background: rgba(0, 0, 0, 0.2) !important; /* ホバー時だけうっすら暗く */
+}
+#menu-toggle-btn.open { background: #2a2a2a; color: #bf94ff; border-bottom-color: #9147ff; }
+#bracket-menu-content { max-height: 0; overflow: hidden; background: #18181b; transition: max-height 0.3s ease-out; border-bottom: 1px solid #333; }
+#bracket-menu-content.open { max-height: 60px; }
+.bracket-tabs { display: flex; justify-content: center; gap: 10px; padding: 10px; }
+.bracket-tab-btn {
+    background: transparent; /* 背景を透明に */
+    border: 1px solid transparent; /* 枠線も透明に */
+    color: #888; /* 通常時の文字色は少し暗めに */
+    padding: 6px 16px;
+    font-size: 13px; /* 少し大きくして見やすく */
+    font-weight: bold;
+    cursor: pointer;
+    border-radius: 4px;
+    transition: all 0.2s ease; /* アニメーションを追加 */
+}
+/* ホバー時のスタイル */
+.bracket-tab-btn:hover {
+    color: #fff; /* 文字を白く */
+    background: rgba(255, 255, 255, 0.1); /* 背景をうっすら白く */
+    border-color: rgba(255, 255, 255, 0.3); /* 枠線をうっすら表示 */
+}
+.bracket-tab-btn.active {
+    background: rgba(92, 107, 192, 0.2); /* メインカラーの薄い背景 */
+    color: #fff; /* 文字は白 */
+    border-color: #5c6bc0; /* 枠線をメインカラーに */
+    box-shadow: 0 0 10px rgba(92, 107, 192, 0.3); /* ほんのり光らせる */
+}
+#v-tab-losers.active {
+    background: rgba(233, 25, 22, 0.2);
+    border-color: #e91916;
+    color: #fff;
+    box-shadow: 0 0 10px rgba(233, 25, 22, 0.3);
+}
+#v-tab-final.active {
+    background: rgba(255, 42, 42, 0.2);
+    border-color: #ff2a2a;
+    color: #ff2a2a; /* 文字色も赤くして強調 */
+    box-shadow: 0 0 10px rgba(255, 42, 42, 0.3);
+}
+#main-content { flex: 1; overflow: auto; position: relative; background: transparent; padding-bottom: 20px; touch-action: none; }
+.view-section { 
+    display: none; 
+    padding: 40px; 
+    
+    /* ▼▼▼ 追加: ここでスクロールさせる ▼▼▼ */
+    width: auto;
+    height: 100%;
+    overflow: auto; 
+    /* ▲▲▲ 追加ここまで ▲▲▲ */
+    /* ★これを追加: 開閉時のサイズ変更をアニメーションさせる */
+    transition: margin-right 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    box-sizing: border-box; /* パディングを含めたサイズ計算にする */
+}
+
+.view-section {
+    /* (既存のスタイルはそのまま維持) */
+    cursor: grab; /* 手のひらアイコンにする */
+}
+
+.view-section:active {
+    cursor: grabbing; /* 掴んでいる時はグーにする */
+}
+
+#main-content.schedule-open .view-section {
+    /* ★変更: リストの幅(25vw)と同じ分だけ右を空ける */
+    margin-right: 25vw !important;     
+}
+
+.view-section.active { display: block; }
+.bracket-container { display: block; padding-top: 20px; padding-right: 100px; padding-bottom: 100px; transform-origin: top left; transition: transform 0.05s ease-out; }
+.bracket-section { display: flex; flex-direction: column; align-items: flex-start; margin-bottom: 40px; padding-left: 20px; }
+.tree-flex { display: flex; padding-right: 50px; justify-content: flex-start; }
+.round-col { display: flex; flex-direction: column; min-width: 220px; margin-right: 20px; }
+
+.round-header { text-align: center; color: #fff; font-size: 14px; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 1px; font-weight: 900; text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 2px 5px rgba(0,0,0,0.8); z-index: 5; position: relative; }
+.bracket-section h3 { color: #fff; text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 2px 5px rgba(0,0,0,0.8); font-weight: 900 !important; }
+
+/* ★ 重要: IDセレクタによる厳格な色指定 (バグ修正) ★ */
+#section-winners h3, #section-winners .round-header { color: var(--color-winners) !important; }
+#section-losers h3, #section-losers .round-header { color: var(--color-losers) !important; }
+#section-final h3, #section-final .round-header { color: var(--color-final) !important; }
+
+.match-spacer { display: flex; align-items: center; position: relative; justify-content: center; }
+.bracket-connector-line { position: absolute; right: -12px; width: 10px; border-top: 2px solid #555; border-right: 2px solid #555; border-bottom: 2px solid #555; z-index: 0; pointer-events: none; box-sizing: border-box; }
+.bracket-connector-straight { position: absolute; right: -22px; top: 50%; width: 20px; height: 2px; background: #555; z-index: 0; pointer-events: none; }
+
+/* ▼ 既定 (枠あり) — グラデ枠 + 内側ハイライト + ソフトグロー */
+.match-card {
+    width: 220px; min-width: 220px; max-width: 220px; height: 74px;
+    background: linear-gradient(180deg, rgba(34,34,40,0.92) 0%, rgba(22,22,28,0.92) 100%);
+    border-radius: 8px;
+    border: 1px solid rgba(150,150,170,0.32);
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,0.06),
+      inset 0 -1px 0 rgba(0,0,0,0.4),
+      0 4px 14px rgba(0,0,0,0.42),
+      0 0 0 1px rgba(0,0,0,0.28);
+    position: relative; z-index: 2;
+    display: flex; flex-direction: column;
+    backdrop-filter: blur(8px) saturate(1.2);
+    transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
+    /* セル内の変化が周辺レイアウトに波及しないよう分離 (スコア更新等の再計算コスト削減)。
+       paint は使わない — バッジ/王冠/ツールチップがセル外にはみ出すため (overflow:visible 前提)。 */
+    contain: layout style;
+}
+.match-card:hover {
+    z-index: 100;
+    transform: translateY(-1px);
+    border-color: rgba(190,190,210,0.5);
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,0.1),
+      inset 0 -1px 0 rgba(0,0,0,0.45),
+      0 6px 20px rgba(0,0,0,0.55),
+      0 0 18px rgba(145,71,255,0.18);
+}
+.match-card.has-stream:hover { border-color: #9147ff; box-shadow:
+      inset 0 1px 0 rgba(255,255,255,0.12),
+      0 0 14px rgba(145, 71, 255, 0.32),
+      0 6px 22px rgba(0,0,0,0.55); }
+.match-card.grand-final-card { border-left: 4px solid #ff2a2a !important; box-shadow: 0 0 15px rgba(255, 42, 42, 0.4); background: linear-gradient(90deg, rgba(255, 42, 42, 0.12) 0%, rgba(30, 30, 30, 0.92) 40%); }
+.stream-status { height: 18px; background: rgba(17, 17, 17, 0.9); display: flex; justify-content: space-between; align-items: center; padding: 0 8px; font-size: 10px; color: #555; border-bottom: 1px solid #2a2a2a; }
+.has-stream .stream-status { background: rgba(42, 42, 42, 0.9); color: #bf94ff; }
+.p-row { flex: 1; display: flex; align-items: center; border-bottom: 1px solid #2a2a2a; position: relative; }
+.p-row:last-child { border-bottom: none; }
+.win-bar { width: 4px; height: 100%; background: transparent; }
+.p-row.winner .win-bar { background: #00e676; }
+.p-name { flex: 1; min-width: 0; padding-left: 8px; padding-right: 5px; font-size: 13px; color: #ccc; overflow: hidden; white-space: nowrap; position: relative; z-index: 2; }
+.p-row.winner .p-name { color: #fff; font-weight: bold; }
+.p-score { width: 30px; text-align: center; font-family: monospace; font-size: 14px; color: #666; font-weight: bold; background: rgba(20, 20, 20, 0.8); height: 100%; display: flex; align-items: center; justify-content: center; border-left: 1px solid #2a2a2a; z-index: 2; position: relative; }
+.p-row.winner .p-score { color: #00e676; }
+.p-score.reach { color: #e91916; }
+.watch-btn { background: #9147ff; color: #fff; border: none; border-radius: 3px; padding: 4px 10px; cursor: pointer; font-size: 11px; font-weight: bold; display: none; }
+.has-stream .watch-btn { display: block; }
+.watch-btn:hover { background: #772ce8; }
+
+.br-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; transform-origin: 0 0; transition: transform 0.05s ease-out; }
+.br-card { background: rgba(31, 31, 35, 0.9); border: 1px solid #333; border-radius: 6px; padding: 10px; display: flex; align-items: center; gap: 10px; transition: 0.2s; position: relative; overflow: hidden; backdrop-filter: blur(5px); }
+.br-card.fight { border-color: #e91916; background: rgba(42, 26, 26, 0.9); box-shadow: 0 0 8px rgba(233, 25, 22, 0.3); }
+.br-card.dead { opacity: 0.5; filter: grayscale(100%); background: #111; border-color: #222; }
+.status-icon { font-size: 16px; width: 24px; text-align: center; }
+.br-info { flex: 1; overflow: hidden; }
+.br-name { font-weight: bold; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.br-meta { font-size: 11px; color: #aaa; display: flex; align-items: center; gap: 5px; margin-top: 2px; }
+.status-badge { font-size: 10px; padding: 1px 4px; border-radius: 2px; background: #333; color: #ccc; }
+.fight .status-badge { background: #e91916; color: #fff; animation: flash 1s infinite; }
+@keyframes flash { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
+/*
+.pip-btn { position: absolute; top: 10px; right: 50px; background: rgba(0, 0, 0, 0.6); color: #eee; border: 1px solid #555; padding: 5px 10px; border-radius: 4px; cursor: pointer; z-index: 20; font-size: 11px; font-weight: bold; opacity: 0; pointer-events: none; transition: opacity 0.5s ease, background 0.2s; }
+*/
+.pip-btn {
+    /* position: absolute;  ← 削除（ヘッダーにお任せ） */
+    /* top: 10px; right: 50px; ← 削除 */
+    
+    /* 以下はそのまま */
+    background: rgba(0, 0, 0, 0.6);
+    color: #eee;
+    border: 1px solid #555;
+    padding: 5px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: bold;
+    
+    /* ホバー時の表示制御が必要なら opacity 設定を残す */
+    /*opacity: 0; 
+    transition: opacity 0.2s;*/
+}
+/*
+#video-area.controls-visible .pip-btn { opacity: 1; pointer-events: auto; }
+*/
+
+#video-area.controls-visible .pip-btn {
+    opacity: 1;
+}
+
+#video-area.controls-visible .video-overlay-header {
+    opacity: 1;
+}
+.pip-btn:hover { background: #333; color: #fff; }
+body.pip-mode .pip-btn { background: #5c6bc0; border-color: #5c6bc0; color: #fff; }
+body.pip-mode #player-wrapper { position: fixed !important; width: 320px !important; height: 180px !important; z-index: 10000; box-shadow: 0 4px 15px rgba(0,0,0,0.9); border: 2px solid #444; border-radius: 8px; overflow: hidden; background: #000; cursor: grab; transition: width 0.3s, height 0.3s; }
+body.pip-mode #player-wrapper:active { cursor: grabbing; box-shadow: 0 8px 25px rgba(0,0,0,1); border-color: #9147ff; }
+body.pip-mode #twitch-embed { pointer-events: none; }
+body.pip-mode #chat-area { display: none !important; }
+body.pip-mode #video-area { height: 100% !important; }
+body.pip-mode .theater-exit-btn { display: none; }
+@media (max-width: 768px) { body.pip-mode #player-wrapper { width: 180px !important; height: 101px !important; } .pip-btn { padding: 8px 14px; } }
+
+.match-card.live-now { border-color: #ff0055 !important; box-shadow: 0 0 15px rgba(255, 0, 85, 0.6), inset 0 0 20px rgba(255, 0, 85, 0.1) !important; animation: live-pulse 2s infinite; }
+.live-badge { position: absolute; top: -8px; right: -8px; background: #ff0055; color: #fff; font-size: 10px; font-weight: bold; padding: 2px 6px; border-radius: 4px; box-shadow: 0 2px 5px rgba(0,0,0,0.5); z-index: 10; display: flex; align-items: center; gap: 3px; }
+@keyframes live-pulse { 0% { box-shadow: 0 0 10px rgba(255, 0, 85, 0.4); } 50% { box-shadow: 0 0 25px rgba(255, 0, 85, 0.8); } 100% { box-shadow: 0 0 10px rgba(255, 0, 85, 0.4); } }
+
+@keyframes lightning-flash { 0% { clip-path: polygon(0% 40%, 30% 40%, 20% 10%, 60% 30%, 50% 60%, 80% 50%, 70% 90%, 100% 70%, 100% 100%, 0% 100%); background: rgba(0, 210, 255, 0); opacity: 0; } 10% { clip-path: polygon(0% 40%, 30% 40%, 20% 10%, 60% 30%, 50% 60%, 80% 50%, 70% 90%, 100% 70%, 100% 100%, 0% 100%); background: rgba(0, 210, 255, 0.8); opacity: 1; box-shadow: 0 0 20px #00d2ff; } 20% { opacity: 0; } 30% { clip-path: polygon(10% 20%, 40% 30%, 30% 60%, 70% 50%, 60% 80%, 90% 70%, 100% 100%, 0% 100%); background: rgba(255, 255, 255, 0.9); opacity: 1; } 40% { opacity: 0; } 100% { opacity: 0; } }
+@keyframes shake-text { 0%, 100% { transform: translateX(0); } 10%, 30%, 50%, 70%, 90% { transform: translateX(-1px); } 20%, 40%, 60%, 80% { transform: translateX(1px); } }
+.vfx-on .match-card.grand-final-card .p-row.reach .p-name { color: #e0f7fa !important; text-shadow: 0 0 5px #00d2ff, 0 0 10px #0078ff; font-weight: bold; animation: shake-text 0.5s infinite; z-index: 2; }
+.vfx-on .match-card.grand-final-card .p-row.reach::before { content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: transparent; background: linear-gradient(90deg, transparent, rgba(0, 210, 255, 0.8), #fff, transparent); background-size: 200% 100%; opacity: 0; z-index: 1; animation: lightning-flash 1.2s infinite linear; pointer-events: none; }
+
+.match-card.is-archive .watch-btn { background: #e91916 !important; box-shadow: 0 2px 5px rgba(233, 25, 22, 0.4); }
+.match-card.is-archive .watch-btn:hover { background: #c62828 !important; }
+.match-card.is-archive .stream-status { color: #e57373; }
+
+/* ▼ ボタン類を配置するヘッダー帯 */
+.video-overlay-header {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    padding: 10px;
+    display: flex;
+    justify-content: space-between; /* 左右に振り分け */
+    align-items: flex-start;
+    z-index: 150;
+    pointer-events: none; /* 隙間はクリック透過 */
+    
+    /* ★ここが今回の追加ポイント（初期状態は隠す） */
+    opacity: 0; 
+    transition: opacity 0.3s ease; /* ふわっと表示させる */
+}
+
+/* ▼ ヘッダーの中のボタン共通設定 */
+.video-overlay-header button,
+.video-overlay-header .theater-exit-btn {
+    pointer-events: auto; /* ボタン部分はクリックできるように戻す */
+    position: relative;   /* 座標指定を解除 */
+    top: auto; right: auto; left: auto; bottom: auto; /* 念の為リセット */
+    margin: 0;
+}
+
+/* ▼ 閉じるボタンのデザイン（HTMLから移動） */
+#close-player-btn {
+    background: rgba(0, 0, 0, 0.7);
+    color: #fff;
+    border: 1px solid #555;
+    border-radius: 4px;
+    padding: 5px 12px;
+    cursor: pointer;
+    font-weight: bold;
+    font-size: 12px;
+    white-space: nowrap; /* 文字が折り返されないようにする */
+}
+#close-player-btn:hover {
+    background: rgba(255, 0, 0, 0.6);
+    border-color: red;
+}
+
+/* ▼ 右側のボタンをまとめるグループ */
+.right-controls {
+    display: flex;
+    gap: 10px; /* ボタン同士の間隔 */
+    align-items: flex-start;
+}
+
+
+
+#viewer-schedule-modal {
+    position: absolute;
+    top: 0;
+    right: 0;
+    
+    /* ★変更: 320px固定から、画面幅の25%に変更 */
+    width: 25vw !important; 
+    
+    height: 100%;
+    background: rgba(24, 24, 27, 0.98);
+    border-left: 1px solid #333;
+    
+    /* ★重要: ロゴ(z-index:9999)より手前に出して隠す */
+    z-index: 10000 !important;
+    
+    display: none; 
+    flex-direction: column;
+    box-shadow: -5px 0 15px rgba(0,0,0,0.5);
+}
+
+#viewer-schedule-modal.open {
+    /* transform: translateX(0); <-- 削除 */
+    display: flex; /* ★.openがついたら表示する */
+}
+
+.sched-modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 15px;
+    border-bottom: 1px solid #333;
+    background: #111;
+    flex-shrink: 0;
+}
+.sched-modal-header h3 {
+    margin: 0;
+    font-size: 16px;
+    color: #fff;
+}
+.close-sched-btn {
+    background: none;
+    border: none;
+    color: #aaa;
+    font-size: 24px;
+    cursor: pointer;
+}
+.close-sched-btn:hover { color: #fff; }
+
+.sched-list-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 15px;
+}
+
+/* タイムブロック */
+.v-sched-block {
+    margin-bottom: 20px;
+    border: 1px solid #333;
+    border-radius: 6px;
+    background: rgba(0,0,0,0.2);
+    overflow: hidden;
+}
+.v-sched-time {
+    background: #2a2a2a;
+    padding: 6px 10px;
+    font-size: 13px;
+    font-weight: bold;
+    color: #bf94ff; /* Twitchパープルっぽい色 */
+    border-bottom: 1px solid #333;
+}
+.v-sched-item {
+    padding: 10px;
+    border-bottom: 1px solid #333;
+    cursor: pointer;
+    transition: background 0.2s;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.v-sched-item:last-child { border-bottom: none; }
+.v-sched-item:hover {
+    background: rgba(255, 255, 255, 0.05);
+}
+.v-sched-round {
+    font-size: 11px;
+    color: #aaa;
+    display: flex;
+    justify-content: space-between;
+}
+.v-sched-match {
+    font-size: 13px;
+    color: #eee;
+    font-weight: bold;
+}
+
+/* ジャンプ時のハイライトアニメーション */
+@keyframes flash-highlight {
+    0% {
+        border-color: #ffd700;
+        /* 内側(inset)と外側両方で光らせる */
+        box-shadow: inset 0 0 40px rgba(255, 215, 0, 0.8), 0 0 20px rgba(255, 215, 0, 0.6);
+        background-color: rgba(120, 100, 0, 0.9);
+        transform: scale(1.1);
+        z-index: 1000;
+    }
+    100% {
+        border-color: #444;
+        box-shadow: none;
+        background-color: rgba(24, 24, 27, 0.9);
+        transform: scale(1);
+        z-index: 1;
+    }
+}
+
+.match-card.blink-highlight {
+    position: relative;
+    /* 他のカードより手前に表示させる */
+    z-index: 100 !important;
+
+    animation: flash-highlight 1.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.blink-highlight {
+    /* z-indexを上げて他の要素より手前に見せる */
+    position: relative;
+    z-index: 100;
+    animation: flash-highlight 2s ease-out forwards;
+}
+#schedule-toggle-btn {
+    position: absolute; /* 親枠の中で位置を固定 */
+    top: 0;
+    right: 0;
+    height: 100%;    /* バーと同じ高さにする */
+    width: 45px;     /* 正方形っぽく */
+    
+    margin: 0;
+    transform: none; /* 前回の設定（中央寄せなど）をリセット */
+    z-index: 10;
+    
+    background: transparent !important; /* ボタンの色 */
+    color: #aaa !important;
+    border: none;
+    border-left: 1px solid #444; /* 左側に区切り線 */
+    border-radius: 0; /* 四角くする */
+    
+    font-size: 20px;
+    cursor: pointer;
+    transition: background 0.2s;
+    
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#schedule-toggle-btn:hover {
+    background: rgba(0, 0, 0, 0.2) !important; /* ホバー時の色 */
+    color: #fff !important;
+    padding-right: 0;
+}
+.nav-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+    background: transparent !important; /* sub-navと同じ背景色 */
+    border-bottom: 1px solid #333;
+    flex-shrink: 0;
+    height: 45px; /* 高さ固定 */
+    width: 100%;
+}
+
+/* =========================================
+   📱 スマホ専用リスト表示モード (.mobile-list-view)
+   ツリー構造を強制的に縦並びのリストに変換するスタイル
+========================================= */
+
+/* コンテナ全体の調整 */
+.mobile-list-view {
+    /* ズーム変形を無効化して自然なスクロールにする */
+    transform: none !important; 
+    padding: 20px 10px !important;
+    width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+}
+
+/* ツリーの横並び(flex)を解除して、ラウンドごとに縦に積む */
+.mobile-list-view .tree-flex {
+    display: block !important; /* flexからblockへ */
+}
+
+/* 各ラウンド（1回戦、2回戦...）の列設定 */
+.mobile-list-view .round-col {
+    width: 100% !important;
+    min-width: 0 !important;
+    margin-right: 0 !important;
+    margin-bottom: 40px !important; /* ラウンド間の余白 */
+}
+
+/* ラウンド名のヘッダー */
+.mobile-list-view .round-header {
+    text-align: left !important;
+    padding-left: 10px;
+    margin-bottom: 15px !important;
+    border-bottom: 1px solid #333;
+    padding-bottom: 5px;
+    color: #bf94ff !important; /* 色を変えて分かりやすく */
+}
+
+/* 試合カードを囲むスペーサー（本来は高さ計算されている部分） */
+.mobile-list-view .match-spacer {
+    /* インラインスタイルの高さを無視して自動調整にする */
+    height: auto !important; 
+    margin-bottom: 10px !important;
+    display: block !important;
+}
+
+/* リスト表示では「トーナメントの線」は不要なので消す */
+.mobile-list-view .bracket-connector-line,
+.mobile-list-view .bracket-connector-straight {
+    display: none !important;
+}
+
+/* カード自体の微調整 */
+.mobile-list-view .match-card {
+    width: 100% !important; /* 画面幅いっぱいに */
+    margin: 0 auto;
+}
+
+/* (おまけ) スマホサイズ(768px以下)の時だけ、
+   自動的にボタンの文字をアイコンだけにして省スペース化しても良いかも */
+@media (max-width: 768px) {
+    #btn-view-mode-toggle {
+        font-size: 11px;
+    }
+}
+
+@media (max-width: 768px) {
+    /* 1. バー全体の余白を減らす */
+    .info-bar {
+        padding: 10px !important;
+        flex-direction: row !important; /* 横並び維持（折り返しで対応） */
+    }
+
+    /* 2. タブエリアの高さを少し低く */
+    .mode-tabs {
+    border-bottom: 1px solid #333 !important; /* 元の線に戻す */
+    padding-bottom: 0 !important;
+    }
+    
+    /* 3. ボタンエリアの調整 */
+    .controls-area {
+        width: auto !important;
+        justify-content: flex-end !important;
+    }
+
+    /* 4. ボタン自体も少し小さくして1行に収まりやすくする */
+    .ctrl-btn {
+        flex: none !important; /* ここでも伸びないように強制 */
+        padding: 6px 10px !important; /* 少しコンパクトに */
+    }
+
+    /* 5. ズーム操作はスマホでは邪魔なので隠す（または配置変更） */
+    .zoom-control {
+        display: none !important; 
+    }
+    
+    /* 6. 「視聴中」テキストを控えめに */
+    .status-text {
+        width: 100%;
+        max-width: 100%;
+        text-align: center;
+        margin: 2px 0;
+        font-size: 10px;
+        order: -1;
+        overflow: hidden;
+        white-space: nowrap;
+    }
+}
+
+
+
+@media (max-width: 768px) {
+    /* 1. ヘッダー部分の高さを圧縮 */
+    .sched-modal-header {
+        padding: 6px 10px !important; /* 余白を大幅に削減 */
+        height: 36px !important;      /* 高さを36pxに固定 */
+        min-height: 0 !important;
+    }
+
+    /* 2. タイトル文字を小さく */
+    .sched-modal-header h3 {
+        font-size: 13px !important;
+        line-height: 1;
+    }
+
+    /* 3. 閉じるボタン(×)の調整 */
+    .close-sched-btn {
+        font-size: 18px !important;
+        line-height: 1;
+        padding: 0 5px !important;
+    }
+
+    /* 4. リスト内の日付バーを少し薄く */
+    .v-sched-time {
+        padding: 4px 8px !important;
+        font-size: 11px !important;
+    }
+
+    /* 5. 試合カードの余白と文字サイズ調整 */
+    .v-sched-item {
+        padding: 8px !important;
+        gap: 2px !important;
+    }
+    
+    .v-sched-match {
+        font-size: 12px !important; /* 選手名を少し小さく */
+    }
+    
+    .v-sched-round {
+        font-size: 10px !important; /* ラウンド名をさらに小さく */
+    }
+    
+    /* モダル自体の幅も画面幅に合わせて調整（はみ出し防止） */
+    #viewer-schedule-modal {
+        width: 280px !important; /* 少し細くする */
+    }
+    
+    /* それに合わせてメイン画面の縮小幅も調整 */
+    #main-content.schedule-open .view-section {
+        margin-right: 280px !important;
+    }
+}
+
+/* ▼▼▼ 追加: 小窓モード時のボタンを小さくコンパクトにする設定 ▼▼▼ */
+body.pip-mode .video-overlay-header {
+    padding: 4px; /* ヘッダーの隙間を詰める */
+}
+
+body.pip-mode .video-overlay-header button,
+body.pip-mode .pip-btn {
+    font-size: 14px;     /* アイコンのサイズ */
+    padding: 4px 8px;    /* 余白を小さくする */
+    min-width: auto;     /* 幅の制限をなくす */
+    line-height: 1;      /* 行間を詰める */
+    aspect-ratio: 1 / 1; /* ほぼ正方形にする */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* 小窓モードでは「シアターモード終了」ボタンは邪魔なので隠す */
+body.pip-mode .theater-exit-btn {
+    display: none !important;
+}
+
+
+/* viewer.css の末尾に追加してください */
+
+/* ▼ アナウンス枠（PICK UP）のデザイン */
+.announcer-block {
+    margin-bottom: 20px;
+    border: 2px solid #ff0055; /* 派手なピンク赤で囲む */
+    border-radius: 6px;
+    background: rgba(40, 10, 20, 0.9);
+    overflow: hidden;
+    /* 枠線をボワッと光らせるアニメーション */
+    animation: pulse-border 2s infinite; 
+    box-shadow: 0 0 15px rgba(255, 0, 85, 0.4);
+}
+
+.announcer-header {
+    background: #ff0055;
+    color: #fff;
+    padding: 6px 10px;
+    font-size: 12px;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+.announcer-close {
+    background: rgba(255,255,255,.15);
+    color: #fff;
+    border: none;
+    border-radius: 50%;
+    width: 22px; height: 22px;
+    line-height: 1;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background .15s, transform .15s;
+    margin-left: auto;
+    padding: 0;
+}
+.announcer-close:hover {
+    background: rgba(255,255,255,.35);
+    transform: scale(1.1);
+}
+.announcer-close:active {
+    transform: scale(.95);
+}
+
+/* アナウンス枠内の試合セル */
+.v-sched-item.special-highlight {
+    background: rgba(255, 0, 85, 0.1); /* うっすら赤背景 */
+    border-bottom: none;
+}
+
+/* 移動ボタン */
+.sched-jump-btn {
+    margin-left: auto;
+    background: #fff;
+    color: #ff0055;
+    border: none;
+    border-radius: 4px;
+    padding: 2px 8px;
+    font-size: 10px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.2s;
+}
+.sched-jump-btn:hover {
+    background: #ffcccc;
+}
+
+/* 光るアニメーション定義 */
+@keyframes pulse-border {
+    0% { box-shadow: 0 0 5px rgba(255, 0, 85, 0.3); border-color: #ff0055; }
+    50% { box-shadow: 0 0 20px rgba(255, 0, 85, 0.8); border-color: #ff5588; }
+    100% { box-shadow: 0 0 5px rgba(255, 0, 85, 0.3); border-color: #ff0055; }
+}
+
+/* ▼ 動画プレイヤー用コントロールの表示制御 */
+.player-only-control {
+    display: none !important; /* 動画がない時は隠す */
+}
+
+/* bodyに is-player-active クラスがついている時だけ表示する */
+body.is-player-active .player-only-control {
+    display: inline-block !important; /* または block */
+}
+
+
+/* =========================================
+   ★追加: OBSモード (グリーンバック / 透過)
+========================================= */
+
+/* 1. グリーンバックモード */
+body.obs-green {
+    background-color: #00b140 !important; /* クロマキーグリーン */
+    background-image: none !important;
+}
+
+/* 2. 透過モード (OBSブラウザソース推奨) */
+body.obs-transparent {
+    background-color: transparent !important;
+    background-image: none !important;
+}
+
+/* 3. OBSモード時は背景レイヤーと操作UIを全て消す */
+body.obs-green #static-bg,
+body.obs-transparent #static-bg,
+body.obs-green .info-bar,
+body.obs-transparent .info-bar,
+body.obs-green .nav-wrapper,
+body.obs-transparent .nav-wrapper,
+body.obs-green #bracket-menu-wrapper,
+body.obs-transparent #bracket-menu-wrapper,
+body.obs-green #player-wrapper,
+body.obs-transparent #player-wrapper,
+body.obs-green #viewer-schedule-modal,
+body.obs-transparent #viewer-schedule-modal,
+body.obs-green #schedule-toggle-btn,
+body.obs-transparent #schedule-toggle-btn {
+    display: none !important;
+}
+
+/* 4. メインコンテンツのレイアウト調整（全画面化） */
+body.obs-green #main-content,
+body.obs-transparent #main-content {
+    padding: 0 !important;
+    margin: 0 !important; /* 余白削除 */
+    overflow: hidden !important; /* スクロールバー消去 */
+}
+
+body.obs-green .stream-status,
+body.obs-transparent .stream-status {
+    display: none !important;
+}
+
+/* OBSモード解除ヒント */
+#obs-mode-hint {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    
+    background: rgba(0, 0, 0, 0.6); /* 背景を少し暗くして文字を見やすく */
+    color: rgba(255, 255, 255, 0.7); /* 薄暗い白文字 */
+    
+    padding: 15px 30px;
+    border-radius: 8px;
+    font-size: 16px;
+    font-weight: bold;
+    pointer-events: none; /* クリックを通過させる（邪魔にならないように） */
+    
+    opacity: 0; /* 最初は隠す */
+    transition: opacity 0.3s ease;
+    z-index: 99999;
+}
+
+#obs-mode-hint.visible {
+    opacity: 1; /* クラスがついたら表示 */
+}
+
+
+#tournament-logo {
+    position: fixed;
+    z-index: 9000; /* UIより下、背景より上 */
+    max-width: 200px; /* 必要に応じて調整 */
+    max-height: 100px;
+    object-fit: contain;
+    pointer-events: none; /* クリック透過 */
+    transition: opacity 0.3s;
+}
+
+/* 表示位置バリエーション */
+.logo-top-left { top: 20px; left: 20px; }
+.logo-top-right { top: 20px; right: 20px; }
+.logo-bottom-left { bottom: 20px; left: 20px; }
+.logo-bottom-right { bottom: 20px; right: 20px; }
+
+/* 非表示用 */
+.logo-hidden { display: none !important; }
+
+/* ★重要: OBSモード時（緑/透明）はロゴを最前面に押し出して表示維持 */
+body.obs-green #tournament-logo,
+body.obs-transparent #tournament-logo {
+    display: block; /* 強制表示 */
+    z-index: 99999; /* 最前面へ */
+}
+
+
+/* メイン画面・サブナビ・スケジュールのバーを隠す */
+.view-section::-webkit-scrollbar,
+.sub-nav::-webkit-scrollbar,
+.sched-list-body::-webkit-scrollbar {
+    display: none;
+}
+
+.view-section,
+.sub-nav,
+.sched-list-body {
+    -ms-overflow-style: none;  /* IE and Edge */
+    scrollbar-width: none;  /* Firefox */
+}
+
+/* 1. ボタンが入っている「帯（コンテナ）」の背景を消す */
+#bracket-menu-wrapper,
+#bracket-menu-content,
+.bracket-tabs {
+    background: transparent !important; /* 背景色なし */
+    border: none !important; /* 線なし */
+    box-shadow: none !important; /* 影なし */
+}
+
+#menu-toggle-btn {
+    background: transparent !important;
+    border: none !important;
+    color: #aaa !important; /* 文字は見やすく */
+    text-shadow: 0 1px 3px rgba(0,0,0,0.8); /* 背景が明るくても読めるように影をつける */
+}
+#menu-toggle-btn:hover {
+    color: #fff !important;
+    background: rgba(0, 0, 0, 0.2) !important; /* ホバー時だけうっすら暗く */
+}
+
+
+.bracket-connector-line,
+.bracket-connector-straight {
+    /* 完全に不透明なグレーではなく、半透明の白系にする */
+    border-color: rgba(255, 255, 255, 0.3) !important;
+    background: rgba(255, 255, 255, 0.3) !important; /* 直線用 */
+}
+
+/* =========================================================
+   接続線スタイルバリアント (body.conn-style-* で切替)
+   ・default       — 半透明白 (上の標準スタイル)
+   ・rainbow       — 虹グラデ + ダッシュ流れ
+   ・energy        — シアン/マゼンタの太線 + グロー
+   ・neon          — ネオンパープルの細線 + パルス
+   ・minimal       — 極細の白
+   ・thick         — 太い実線 (はっきり)
+   ========================================================= */
+
+/* rainbow: 虹グラデ + ダッシュ流れ */
+body.conn-style-rainbow .bracket-connector-line {
+    border-color: transparent !important;
+    background:
+      linear-gradient(90deg, #ff5af2, #7af0ff, #ffd66b, #ff5af2) top    /100% 2px no-repeat,
+      linear-gradient(180deg, #ffd66b, #ff5af2) right /2px 100% no-repeat,
+      linear-gradient(90deg, #ff5af2, #7af0ff, #ffd66b, #ff5af2) bottom /100% 2px no-repeat !important;
+    background-size: 200% 2px, 2px 200%, 200% 2px !important;
+    animation: rv-conn-rainbow 2s linear infinite;
+    filter: drop-shadow(0 0 4px rgba(255,90,242,.5));
+}
+body.conn-style-rainbow .bracket-connector-straight {
+    background: linear-gradient(90deg, #ff5af2, #7af0ff, #ffd66b, #ff5af2) !important;
+    background-size: 200% 100% !important;
+    animation: rv-conn-rainbow 2s linear infinite;
+    filter: drop-shadow(0 0 4px rgba(255,90,242,.5));
+    height: 3px !important;
+}
+@keyframes rv-conn-rainbow {
+    0%   { background-position: 0% 0, 0 0, 0% 0; }
+    100% { background-position: 200% 0, 0 200%, 200% 0; }
+}
+
+/* energy: シアン/マゼンタの太線 + グロー */
+body.conn-style-energy .bracket-connector-line {
+    border-color: #7af0ff !important;
+    border-width: 3px !important;
+    filter: drop-shadow(0 0 6px #7af0ff) drop-shadow(0 0 12px #ff5af2);
+}
+body.conn-style-energy .bracket-connector-straight {
+    background: linear-gradient(90deg, #7af0ff, #ff5af2) !important;
+    height: 3px !important;
+    filter: drop-shadow(0 0 6px #7af0ff) drop-shadow(0 0 12px #ff5af2);
+}
+
+/* neon: ネオンパープルの細線 + パルス */
+body.conn-style-neon .bracket-connector-line {
+    border-color: #bf94ff !important;
+    border-width: 2px !important;
+    filter: drop-shadow(0 0 5px #9147ff) drop-shadow(0 0 10px #bf94ff);
+    animation: rv-conn-neon-pulse 2s ease-in-out infinite;
+}
+body.conn-style-neon .bracket-connector-straight {
+    background: #bf94ff !important;
+    height: 2px !important;
+    filter: drop-shadow(0 0 5px #9147ff) drop-shadow(0 0 10px #bf94ff);
+    animation: rv-conn-neon-pulse 2s ease-in-out infinite;
+}
+@keyframes rv-conn-neon-pulse {
+    0%, 100% { opacity: .7; }
+    50%      { opacity: 1; }
+}
+
+/* minimal: 極細の白 */
+body.conn-style-minimal .bracket-connector-line {
+    border-color: rgba(255,255,255,0.18) !important;
+    border-width: 1px !important;
+    filter: none;
+}
+body.conn-style-minimal .bracket-connector-straight {
+    background: rgba(255,255,255,0.18) !important;
+    height: 1px !important;
+    filter: none;
+}
+
+/* thick: 太い白実線 */
+body.conn-style-thick .bracket-connector-line {
+    border-color: rgba(255,255,255,0.7) !important;
+    border-width: 3px !important;
+}
+body.conn-style-thick .bracket-connector-straight {
+    background: rgba(255,255,255,0.7) !important;
+    height: 3px !important;
+}
+
+/* ▼▼▼ [追加] viewer.css : スポンサーロゴ・ティッカー (Ticker) ▼▼▼ */
+#sponsor-ticker-bar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    
+    /* ★変更: 高さを画面の高さの9%に設定（画面サイズに追従） */
+    height: 9vh; 
+    min-height: 50px; /* 小さくなりすぎ防止 */
+    max-height: 120px; /* 大きくなりすぎ防止 */
+    
+    background: linear-gradient(to top, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.6) 70%, transparent 100%);
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    padding-bottom: 0.5vh; /* 下の余白も比例させる */
+    
+    pointer-events: auto; 
+}
+/* ロゴが流れるレール */
+.ticker-track {
+    display: flex;
+    align-items: center;
+    white-space: nowrap;
+    will-change: transform;
+    cursor: grab;
+    user-select: none;
+    touch-action: pan-y;
+}
+/* 掴んでいる最中 */
+.ticker-track:active {
+    cursor: grabbing;
+}
+/* 個別のロゴ画像 */
+.sponsor-logo-item {
+    /* ★変更: 親バー(9vh)の中に収まるように調整（6vh程度） */
+    height: 6vh; 
+    min-height: 35px;
+    max-height: 90px;
+    
+    width: auto;
+    object-fit: contain;
+    
+    /* 間隔も少し比例させる */
+    margin: 0 3vw; 
+    
+    filter: drop-shadow(0 0.5vh 1vh rgba(0,0,0,0.8)); /* 影も比例 */
+    opacity: 0.9;
+    
+    -webkit-user-drag: none;
+    pointer-events: auto;
+    cursor: pointer;
+}
+
+/* OBSモード時はロゴを消さない（むしろ強調） */
+body.obs-green #sponsor-ticker-bar,
+body.obs-transparent #sponsor-ticker-bar {
+    background: transparent; /* 背景の黒グラデを消してロゴだけ見せる */
+}
+
+/* アニメーション定義 */
+@keyframes ticker-scroll {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-50%); } /* 半分動いたら瞬時に0に戻る */
+}
+
+.mode-tabs {
+    border-bottom: none !important; /* 区切り線を削除して高さを確保 */
+    padding-bottom: 0 !important;
+}
+
+.mode-btn {
+    border-bottom: none !important; /* アクティブ時の色付き線も削除 */
+    padding: 4px 0 !important;      /* 余白を調整 */
+    background: transparent !important;
+}
+
+/* 3. ロゴ画像のサイズ調整 */
+.header-game-logo {
+    /* 親ボタンの高さ(40px)いっぱいに表示 */
+    height: 100% !important;
+    width: auto !important;
+    
+    /* 比率を維持して収める */
+    object-fit: contain !important;
+    object-position: left center !important;
+    
+    /* 影は控えめに */
+    filter: drop-shadow(0 2px 3px rgba(0,0,0,0.5));
+    
+    /* クリック透過（ボタンとして押せるようにするなら auto でも可ですが、誤操作防止なら none） */
+    pointer-events: none;
+}
+
+/* クリック時の動き */
+.mode-btn:active .header-game-logo {
+    transform: scale(0.95);
+}
+
+/* 1. ロゴを含むボタンの設定 */
+#tab-tourney {
+    /* 絶対配置をやめて、ヘッダー内に素直に配置 */
+    position: relative !important;
+    top: auto !important;
+    left: auto !important;
+    
+    /* 高さをOBSボタンやヘッダー(50px)に合わせて調整 */
+    /* 上下の余白を考慮して 40px 程度にすると丁度いいです */
+    height: 40px !important; 
+    
+    /* 幅は画像に合わせて自動 */
+    width: auto !important;
+    max-width: none !important; /* 幅制限解除 */
+    
+    /* 余白調整 */
+    margin-top: 5px !important;    /* バーの中で上下中央に見えるように微調整 */
+    padding: 0 10px !important;    /* 左右に適度な余白 */
+    
+    z-index: 10 !important;        /* 通常のレイヤーに戻す */
+    
+    /* ボタンの装飾リセット */
+    background: transparent !important;
+    border: none !important;
+    display: flex !important;
+    align-items: center !important;
+}
+
+/* スマホ対応: 少し小さくする */
+@media (max-width: 768px) {
+    #tab-tourney {
+        position: relative; /* 通常配置に戻す */
+        height: 40px;       /* 小さくする */
+        top: auto; left: auto;
+        margin-right: 10px;
+    }
+    .header-game-logo {
+        filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5));
+    }
+}
+
+
+
+/* 1. 時計の枠（盤面） */
+.css-clock {
+    width: 22px;
+    height: 22px;
+    border: 2px solid #aaa; /* 文字色と同じグレー */
+    border-radius: 50%;     /* 丸くする */
+    position: relative;
+    box-sizing: border-box;
+    transition: all 0.3s ease;
+}
+
+/* 2. 針の共通スタイル */
+.clock-hand {
+    position: absolute;
+    bottom: 50%; /* 下端を円の中心に */
+    left: 50%;   /* 左端を円の中心に */
+    background-color: #aaa;
+    transform-origin: bottom center; /* 回転軸を下端（中心）に設定 */
+    border-radius: 2px;
+    transition: background-color 0.3s ease;
+    
+    /* 初期位置の補正（線の太さの半分だけ左にずらして真ん中にする） */
+    transform: translateX(-50%);
+}
+
+/* 3. 短針（時針） */
+.hand-hour {
+    width: 2px;
+    height: 6px; /* 短く */
+    transform: translateX(-50%) rotate(45deg); /* 初期角度 */
+}
+
+/* 4. 長針（分針） */
+.hand-min {
+    width: 2px;
+    height: 8px; /* 長く */
+    transform: translateX(-50%) rotate(0deg); /* 初期角度 */
+}
+
+/* --- ホバー時のアニメーション --- */
+
+/* 枠と針を白く光らせる */
+#schedule-toggle-btn:hover .css-clock {
+    border-color: #fff;
+    box-shadow: 0 0 8px rgba(255, 255, 255, 0.5); /* ぼんやり光る */
+}
+#schedule-toggle-btn:hover .clock-hand {
+    background-color: #fff;
+}
+
+/* 長針を高速回転（タイムトラベル感） */
+#schedule-toggle-btn:hover .hand-min {
+    animation: spin-clock 0.6s linear infinite; /* 0.6秒で1周、無限ループ */
+}
+
+/* 短針をゆっくり回転 */
+#schedule-toggle-btn:hover .hand-hour {
+    animation: spin-clock 2.0s linear infinite; /* 2秒で1周 */
+}
+
+/* 回転アニメーション定義 */
+@keyframes spin-clock {
+    from { transform: translateX(-50%) rotate(0deg); }
+    to   { transform: translateX(-50%) rotate(360deg); }
+}
+
+/* OBSモード時はロゴを完全に消す */
+body.obs-green #sponsor-ticker-bar,
+body.obs-transparent #sponsor-ticker-bar {
+    display: none !important;
+}
+
+/* 2. ★追加: 「OBSでも表示する」設定がONの場合は、強制的に表示する */
+body.keep-ticker-obs.obs-green #sponsor-ticker-bar,
+body.keep-ticker-obs.obs-transparent #sponsor-ticker-bar {
+    display: flex !important; /* 表示させる */
+    background: transparent !important; /* ただし黒い帯（背景）は消して、ロゴだけ浮かせる */
+}
+
+/* リストが開いている間は、ホバーしていなくても時計を光らせて回す */
+body.is-schedule-open #schedule-toggle-btn .css-clock {
+    border-color: #fff;
+    box-shadow: 0 0 8px rgba(255, 255, 255, 0.5);
+}
+
+body.is-schedule-open #schedule-toggle-btn .clock-hand {
+    background-color: #fff;
+}
+
+body.is-schedule-open #schedule-toggle-btn .hand-min {
+    /* 常に回転させる */
+    animation: spin-clock 0.6s linear infinite;
+}
+
+body.is-schedule-open #schedule-toggle-btn .hand-hour {
+    animation: spin-clock 2.0s linear infinite;
+}
+
+/* 設定エリアの枠（通常時） */
+.obs-setting-box {
+    margin-top: 10px; 
+    padding: 12px; 
+    border-top: 1px dashed #444; 
+    transition: all 0.3s ease;
+    background: transparent;
+    border-radius: 4px;
+}
+
+/* ★ONの時のハイライト（緑の枠線＋背景うっすら緑） */
+.obs-setting-box.active {
+    border: 1px solid #00e676;
+    background: rgba(0, 230, 118, 0.1);
+    box-shadow: 0 0 10px rgba(0, 230, 118, 0.2); /* ぼんやり光る */
+}
+
+/* スイッチ本体のスタイル */
+.toggle-switch {
+    position: relative;
+    display: inline-block;
+    width: 40px;
+    height: 22px;
+    vertical-align: middle;
+}
+
+.toggle-switch input { 
+    opacity: 0; 
+    width: 0; 
+    height: 0; 
+}
+
+.slider {
+    position: absolute;
+    cursor: pointer;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background-color: #333;
+    transition: .4s;
+    border-radius: 22px;
+}
+
+.slider:before {
+    position: absolute;
+    content: "";
+    height: 16px;
+    width: 16px;
+    left: 3px;
+    bottom: 3px;
+    background-color: white;
+    transition: .4s;
+    border-radius: 50%;
+}
+
+/* チェックされた時のスイッチ色 */
+input:checked + .slider {
+    background-color: #00e676;
+}
+
+input:checked + .slider:before {
+    transform: translateX(18px);
+}
+
+/* ラベルテキスト */
+.obs-status-text {
+    font-size: 12px;
+    font-weight: bold;
+    color: #777;
+    margin-left: 10px;
+    transition: color 0.3s;
+}
+
+/* ONの時のテキスト色 */
+.obs-setting-box.active .obs-status-text {
+    color: #00e676;
+    text-shadow: 0 0 5px rgba(0, 230, 118, 0.5);
+}
+
+/* ▼▼▼ 追加: マップ/キャラ名バッジのスタイル ▼▼▼ */
+.match-info-badge {
+    font-size: 10px;
+    color: #ddd;
+    background: #333;
+    padding: 1px 6px;
+    border-radius: 3px;
+    border: 1px solid #555;
+    
+    /* 長すぎる文字は省略 */
+    white-space: nowrap;
+    max-width: 100px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    
+    /* 垂直位置調整 */
+    display: inline-block;
+    vertical-align: middle;
+}
+
+/* 配信中でないカードのバッジは少し暗めに */
+.match-card:not(.has-stream) .match-info-badge {
+    opacity: 0.7;
+}
+
+/* ライブ中（赤枠）の時は、このバッジも強調する */
+.live-now .match-info-badge {
+    background: #ff0055;
+    border-color: #ff5588;
+    color: #fff;
+    font-weight: bold;
+    box-shadow: 0 0 5px rgba(255, 0, 85, 0.5);
+}
+
+/* ▼▼▼ 追加: 拡張Infoバッジ & ツールチップのアニメーション ▼▼▼ */
+
+/* コンテナ：ホバー判定の基準 */
+.info-badge-container {
+    position: relative;
+    display: inline-block;
+    vertical-align: middle;
+    cursor: help; /* 「？」カーソルにしてタップ可能感えお出す */
+}
+
+/* バッジ本体 */
+.match-info-badge {
+    font-size: 10px;
+    color: #ddd;
+    background: #333;
+    padding: 1px 6px;
+    border-radius: 3px;
+    border: 1px solid #555;
+    white-space: nowrap;
+    max-width: 120px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: block;
+    transition: 0.2s;
+}
+
+/* 続きがある時の「+」マーク */
+.info-plus {
+    color: #00e676;
+    font-weight: bold;
+    margin-left: 2px;
+}
+
+/* ツールチップ（吹き出し）本体 - 初期状態は非表示 */
+.info-tooltip {
+    position: absolute;
+    bottom: 130%; /* バッジの上に表示 */
+    left: 50%;
+    transform: translateX(-50%) scale(0.8) translateY(10px); /* 最初は少し小さく下に */
+    background: rgba(20, 20, 23, 0.95);
+    color: #fff;
+    padding: 8px 12px;
+    border-radius: 6px;
+    border: 1px solid #555;
+    font-size: 11px;
+   line-height: 1.4 !important;
+    white-space: nowrap; /* 改行は <br> で行う */
+    box-shadow: 0 4px 15px rgba(0,0,0,0.8);
+    z-index: 1000;
+    
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275); /* ポヨンと出る動き */
+    
+    /* テキスト選択可能にする */
+    user-select: text;
+    -webkit-user-select: text;
+}
+
+/* 吹き出しの三角矢印 */
+.info-tooltip::after {
+    content: '';
+    position: absolute;
+    top: 100%; /* 下側に付ける */
+    left: 50%;
+    margin-left: -5px;
+    border-width: 5px;
+    border-style: solid;
+    border-color: #555 transparent transparent transparent;
+}
+
+/* ホバー時の表示（PC） & タップ時の表示（スマホの:active/:focus挙動を利用） */
+.info-badge-container:hover .info-tooltip,
+.info-badge-container:active .info-tooltip,
+.info-badge-container:focus-within .info-tooltip {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateX(-50%) scale(1) translateY(0);
+}
+
+/* ホバー時にバッジの色も変える */
+.info-badge-container:hover .match-info-badge {
+    background: #444;
+    border-color: #999;
+    color: #fff;
+}
+
+/* 1. カード本体のはみ出しを許可する (これがないと切れる) */
+.match-card {
+    overflow: visible !important;
+    /* ホバー時にカード自体の重なり順を上げる（下のカードに隠れないように） */
+    transition: z-index 0s, transform .2s ease, border-color 0.2s, box-shadow 0.2s;
+}
+.match-card:hover {
+    z-index: 1000; /* ホバー中は最前面へ */
+}
+
+/* 2. ヘッダー部分のはみ出しも許可 */
+.stream-status {
+    overflow: visible !important;
+}
+/* 3. コンテナの設定 */
+.info-badge-container {
+    position: relative;
+    display: inline-flex; /* flexにして高さを合わせる */
+    align-items: center;
+    cursor: help;
+    margin-left: 5px;
+    height: 100%;
+}
+
+/* 4. ツールチップ本体 */
+.info-tooltip {
+    /* 必須: 画面のどこにいても見えるように絶対配置 */
+    position: absolute;
+    bottom: 140%; /* バッジの少し上へ */
+    left: 50%;
+    
+    /* 変形基点を下に設定（下から生えてくる感じ） */
+    transform: translateX(-50%) scale(0.8) translateY(10px);
+    transform-origin: bottom center;
+    
+    background: rgba(15, 15, 20, 0.98); /* 濃い黒背景 */
+    color: #fff;
+    padding: 8px 12px;
+    border-radius: 6px;
+    border: 1px solid #666;
+    
+    /* フォント設定 */
+    font-size: 11px;
+    line-height: 1.6;
+    white-space: nowrap; /* JS側で<br>を入れるので改行コードは無視 */
+    text-align: left !important;
+    
+    /* ★重要: 最前面に出す設定 */
+    box-shadow: 0 5px 20px rgba(0,0,0,0.8);
+    z-index: 99999 !important;
+    
+    /* 幅の制限（長すぎると画面からはみ出るので） */
+    min-width: 120px;
+    max-width: 250px;
+    width: max-content;
+    
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+/* 5. 吹き出しの三角矢印 */
+.info-tooltip::after {
+    content: '';
+    position: absolute;
+    top: 100%; /* 本体の下 */
+    left: 50%;
+    margin-left: -6px;
+    border-width: 6px;
+    border-style: solid;
+    border-color: #666 transparent transparent transparent; /* 枠線色 */
+}
+
+/* 6. 表示トリガー (ホバー & タップ) */
+.info-badge-container:hover .info-tooltip,
+.info-badge-container:active .info-tooltip,
+.info-badge-container:focus-within .info-tooltip {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateX(-50%) scale(1) translateY(0);
+}
+
+/* ホバー時にバッジの色を変える */
+.info-badge-container:hover .match-info-badge {
+    background: #444;
+    border-color: #999;
+    color: #fff;
+}
+
+/* バッジ本体の微調整 */
+.match-info-badge {
+    display: inline-flex;
+    align-items: center;
+    font-size: 10px;
+    color: #ccc;
+    background: #333;
+    padding: 1px 6px;
+    border-radius: 3px;
+    border: 1px solid #555;
+    max-width: 100px; /* 長すぎる場合は省略 */
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    height: 18px; /* 高さ固定 */
+    transition: 0.2s;
+}
+
+.info-plus {
+    color: #00e676;
+    font-weight: bold;
+    margin-left: 3px;
+    font-size: 11px;
+}
+
+/* 動画エリアを縦並びにする */
+#video-area {
+    display: flex;
+    flex-direction: column;
+    background: #000;
+}
+
+/* 埋め込み部分は残りの高さを埋める */
+#twitch-embed {
+    flex: 1;
+    width: 100%;
+    height: auto; /* 高さはflexで自動調整 */
+}
+
+/* 黒帯バーの設定 */
+.player-control-bar {
+    width: 100%;
+    height: 32px; /* 高さ固定 */
+    background: #111;
+    border-bottom: 1px solid #333;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 10px;
+    box-sizing: border-box;
+    flex-shrink: 0;
+    z-index: 200;
+}
+
+.bar-left .bar-title {
+    font-size: 11px;
+    color: #aaa;
+    font-weight: bold;
+    display: flex; align-items: center; gap: 5px;
+}
+
+.bar-right {
+    display: flex; align-items: center; gap: 5px;
+}
+
+/* バー内のボタン */
+.bar-btn {
+    background: transparent;
+    border: none;
+    color: #ccc;
+    cursor: pointer;
+    padding: 0;
+    width: 28px; height: 28px;
+    border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+    transition: 0.2s;
+}
+.bar-btn:hover { background: #333; color: #fff; }
+.bar-btn.btn-close:hover { background: #e91916; }
+
+/* シアターモード解除ボタン（初期は隠す） */
+.theater-exit-btn { display: none; }
+body.theater-mode .theater-exit-btn { display: flex; color: #bf94ff; }
+
+/* 古いオーバーレイボタンを完全に消す */
+.video-overlay-header { display: none !important; }
+
+/* 小窓モード時の調整 */
+body.pip-mode .player-control-bar {
+    height: 24px;
+    padding: 0 5px;
+    background: #222;
+    cursor: grab; /* ここを持ってドラッグできることを示す */
+}
+body.pip-mode .bar-title { display: none; }
+body.pip-mode .bar-btn { width: 22px; height: 22px; }
+body.pip-mode .bar-btn svg { width: 14px; height: 14px; }
+
+
+/* =========================================
+   🙈 ネタバレ防止機能 (Spoiler Protection)
+========================================= */
+/* 1. 完全隠し状態 (名前も見えない) */
+.match-card.spoiler-hidden .p-row,
+.match-card.spoiler-hidden .stream-status,
+.match-card.spoiler-hidden .win-bar,
+.match-card.spoiler-hidden .p-score {
+    opacity: 0; /* 中身を完全に見えなくする */
+    pointer-events: none; /* 中身のクリック不可に */
+}
+
+/* マッチアップ公開ボタン (レイヤー1: 全体を覆う) */
+.spoiler-layer-matchup {
+    position: absolute;
+    top: 0; left: 0; width: 100%; height: 100%;
+    background: #18181b; /* カードと同じ色で覆う */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+    cursor: pointer;
+    border-radius: 6px;
+    border: 1px solid #333;
+    transition: background 0.2s;
+}
+.spoiler-label {
+    color: #aaa;
+    font-size: 11px;
+    font-weight: bold;
+    border: 1px solid #444;
+    padding: 6px 12px;
+    border-radius: 4px;
+    background: rgba(0,0,0,0.5);
+    display: flex; align-items: center; gap: 5px;
+}
+.spoiler-layer-matchup:hover {
+    background: #222;
+}
+.spoiler-layer-matchup:hover .spoiler-label {
+    color: #fff;
+    background: #333;
+    border-color: #777;
+}
+
+/* 2. 名前のみ公開状態 (スコア隠し) */
+.match-card.spoiler-names-only .p-score {
+    color: transparent !important; /* 数字を透明に */
+    text-shadow: none !important;
+}
+/* スコアの代わりに「？」を表示 */
+.match-card.spoiler-names-only .p-score::after {
+    content: "?";
+    color: #555;
+    position: absolute;
+    left: 50%; top: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 14px;
+}
+/* 勝者の緑色バーを隠す */
+.match-card.spoiler-names-only .win-bar {
+    background: transparent !important;
+}
+/* 名前や行のハイライト（勝利色）も消す */
+.match-card.spoiler-names-only .p-row.winner {
+    background: transparent !important;
+}
+.match-card.spoiler-names-only .p-row.winner .p-name {
+    color: #ccc !important; /* 通常色に戻す */
+    font-weight: normal !important;
+}
+
+/* 戦績公開ボタン (レイヤー2: 右側だけ覆う) */
+.spoiler-layer-result {
+    position: absolute;
+    top: 24px !important;
+    right: 0; 
+    width: 40px; /* スコアエリアの幅に合わせる */
+    height: calc(100% - 24px) !important;
+    background: #1a1a1d;
+    border-left: 1px solid #333;
+    border-top: 1px solid #333; /* 上に線を追加して区切りを明確に */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 40;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+.spoiler-result-btn {
+    font-size: 16px;
+    color: #555;
+}
+.spoiler-layer-result:hover {
+    background: #222;
+}
+.spoiler-layer-result:hover .spoiler-result-btn {
+    color: #fff;
+}
+
+/* 一斉公開モードや、そもそもネタバレ対象外（名前未定など）の時は隠す */
+.match-card.no-spoiler .spoiler-layer-matchup,
+.match-card.no-spoiler .spoiler-layer-result {
+    display: none !important;
+}
+
+/* 画面幅が狭いとき (1024px以下: ノートPC分割画面やタブレット想定) */
+@media (max-width: 1024px) {
+    
+    /* 1. ヘッダーを折り返させない (高さ崩れ防止) */
+    .info-bar {
+        flex-wrap: nowrap !important;
+        gap: 10px !important;
+        overflow: hidden; /* はみ出し防止 */
+    }
+
+    /* 2. ボタンエリアを横スクロール可能にする (あふれたらスクロール) */
+    .controls-area {
+        flex: 1; /* 余った幅を使う */
+        width: auto !important;
+        justify-content: flex-start !important; /* 左詰め */
+        overflow-x: auto; /* 横スクロール許可 */
+        overflow-y: hidden;
+        white-space: nowrap; /* ボタンを一行に並べる */
+        padding-bottom: 0 !important;
+        
+        /* スクロールバーを目立たなくする */
+        scrollbar-width: none; /* Firefox */
+        -ms-overflow-style: none; /* IE/Edge */
+        
+        /* 右端がフェードアウトする演出（スクロールできる感） */
+        mask-image: linear-gradient(to right, black 90%, transparent 100%);
+        -webkit-mask-image: linear-gradient(to right, black 90%, transparent 100%);
+    }
+    
+    /* Chrome/Safariでスクロールバーを隠す */
+    .controls-area::-webkit-scrollbar {
+        display: none;
+    }
+
+    /* 3. ボタンの文字を少し小さく、余白を詰める */
+    .ctrl-btn {
+        padding: 6px 8px !important;
+        font-size: 10px !important;
+        flex-shrink: 0; /* 潰れないようにする */
+    }
+
+    /* 4. 「シアターモード」などの長いボタンは、狭い時は隠す */
+    /* (スペース確保のため、優先度の低いボタンを非表示に) */
+    .ctrl-btn:last-child {
+        display: none !important; /* シアターモードボタンを消す */
+    }
+}
+
+/* さらに狭いとき (600px以下: スマホや極小ウィンドウ) */
+@media (max-width: 600px) {
+    /* 「戦績を一斉公開」などの長い文字を消してアイコンだけにする */
+    #btn-spoiler-toggle {
+        font-size: 0 !important; /* 文字を消す */
+        padding: 6px 10px !important;
+    }
+    #btn-spoiler-toggle::before {
+        content: '👁️'; /* アイコンだけ復活 */
+        font-size: 14px;
+        visibility: visible;
+    }
+    
+    /* OBSモードボタンも短縮 */
+    .ctrl-btn[onclick="toggleObsMode()"] {
+        font-size: 0 !important;
+    }
+    .ctrl-btn[onclick="toggleObsMode()"]::before {
+        content: '🎥 OBS';
+        font-size: 10px;
+        visibility: visible;
+    }
+    
+    /* リスト表示ボタンも短縮 */
+    #btn-view-mode-toggle {
+        font-size: 0 !important;
+    }
+    #btn-view-mode-toggle::before {
+        content: '📄 List';
+        font-size: 10px;
+        visibility: visible;
+    }
+}
+
+/* 1. ヘッダーの高さ定義 (計算用変数) */
+:root {
+    --card-header-height: 22px; /* ストリームステータスバーの高さ */
+}
+
+/* ストリームステータスバーの高さを固定 */
+.stream-status {
+    height: var(--card-header-height) !important;
+    overflow: visible !important; /* ツールチップがはみ出せるように */
+    z-index: 50; /* マスクより上に表示させる（念のため） */
+    position: relative;
+}
+
+/* 2. 「対戦カード隠し(全体マスク)」の位置調整 */
+.spoiler-layer-matchup {
+    /* ヘッダーの高さ分だけ下げる */
+    top: var(--card-header-height) !important;
+    
+    /* 高さをヘッダー分引いて計算 */
+    height: calc(100% - var(--card-header-height)) !important;
+    
+    /* 角丸の調整（上側は直角、下側はカードに合わせる） */
+    border-radius: 0 0 6px 6px !important;
+    
+    border-top: 1px solid #333; /* 上に区切り線 */
+    z-index: 40; /* ヘッダー(50)より下 */
+}
+
+/* 3. 「戦績隠し(スコア付箋)」の位置と幅調整 */
+.spoiler-layer-result {
+    /* ヘッダーの高さ分だけ下げる */
+    top: var(--card-header-height) !important;
+    
+    /* 高さをヘッダー分引いて計算 */
+    height: calc(100% - var(--card-header-height)) !important;
+    
+    /* 右端に配置 */
+    right: 0;
+    
+    /* ★計算式: スコア欄の幅(30px) + ボーダー補正 */
+    width: 31px !important; 
+    
+    background: #151515; /* スコア背景色に近い色 */
+    border-left: 1px solid #333;
+    border-top: 1px solid #333;
+    border-radius: 0 0 6px 0; /* 右下だけ角丸 */
+    
+    z-index: 40;
+}
+
+/* 付箋の中の目のアイコン */
+.spoiler-result-btn {
+    font-size: 14px; /* 少し小さくして枠内に収める */
+    color: #555;
+    transition: 0.2s;
+}
+.spoiler-layer-result:hover .spoiler-result-btn {
+    color: #fff;
+    transform: scale(1.2);
+}
+
+/* 4. マウス操作の干渉を防ぐ */
+/* ヘッダー内の要素（ボタンやバッジ）は常にクリック可能にする */
+.stream-status * {
+    pointer-events: auto !important;
+}
+
+/* =========================================
+   ❓ ヘルプボタン & モーダル
+========================================= */
+#help-trigger-btn {
+    position: fixed;
+   bottom: calc(9vh + 20px) !important; 
+    
+    right: 20px;
+    width: 40px; height: 40px;
+    background: rgba(30, 30, 35, 0.9);
+    border: 1px solid #555;
+    border-radius: 50%;
+    color: #fff;
+    font-weight: bold; font-size: 18px;
+    cursor: pointer;
+    z-index: 2000;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+    transition: transform 0.2s;
+}
+#help-trigger-btn:hover {
+    transform: scale(1.1);
+    border-color: #9147ff; color: #9147ff;
+}
+/* OBSモード時は隠す */
+body.obs-green #help-trigger-btn,
+body.obs-transparent #help-trigger-btn { display: none !important; }
+
+#help-modal {
+    position: fixed;
+    top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(0,0,0,0.7);
+    z-index: 2001;
+    display: none; align-items: center; justify-content: center;
+    opacity: 0; transition: opacity 0.2s;
+}
+#help-modal.open { display: flex; opacity: 1; }
+
+.help-content {
+    background: #1f1f23;
+    border: 1px solid #444; border-radius: 8px;
+    width: 320px; max-width: 90%;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+    overflow: hidden;
+    transform: translateY(20px); transition: transform 0.2s;
+}
+#help-modal.open .help-content { transform: translateY(0); }
+
+.help-header {
+    background: #18181b; padding: 15px;
+    display: flex; justify-content: space-between; align-items: center;
+    border-bottom: 1px solid #333;
+}
+.help-header h3 { margin: 0; font-size: 16px; color: #fff; }
+.close-help { background: none; border: none; color: #aaa; font-size: 20px; cursor: pointer; }
+
+.help-section { padding: 20px; }
+.help-section h4 {
+    margin: 0 0 15px 0; color: #bf94ff;
+    font-size: 13px; border-bottom: 2px solid #333; padding-bottom: 5px;
+}
+.help-section ul { list-style: none; padding: 0; margin: 0; }
+.help-section li {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 12px; font-size: 13px; color: #eee;
+}
+.key {
+    background: #333; border: 1px solid #555; border-radius: 4px;
+    padding: 2px 6px; font-family: monospace; font-weight: bold; color: #fff;
+    box-shadow: 0 2px 0 #111;
+}
+.gesture { font-weight: bold; color: #00e676; }
+.desc { color: #aaa; font-size: 12px; }
+.help-note { font-size: 11px; color: #777; margin-top: 15px; text-align: center; }
+
+/* ▼ レスポンシブ切り替え (PC/スマホ) ▼ */
+.is-mobile { 
+    display: none !important; 
+}
+.is-desktop { 
+    display: block !important; 
+}
+@media (pointer: coarse) {
+    .is-mobile { 
+        display: block !important; /* タッチ操作ガイドを表示 */
+    }
+    .is-desktop { 
+        display: none !important;  /* キーボード操作ガイドを隠す */
+    }
+    
+    /* ボタン位置調整（タッチしやすいように少し上げる） */
+    #help-trigger-btn { 
+        bottom: 80px !important; 
+    }
+}
+
+/* =========================================
+   📊 順位表モーダル (Viewer)
+========================================= */
+#viewer-standings-modal {
+    position: fixed;
+    top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(0,0,0,0.8);
+    z-index: 2000;
+    display: none; /* 初期非表示 */
+    align-items: center; 
+    justify-content: center;
+    opacity: 0; 
+    transition: opacity 0.2s;
+}
+#viewer-standings-modal.open {
+    display: flex; 
+    opacity: 1;
+}
+
+.standings-content {
+    background: #1f1f23;
+    border: 1px solid #444; 
+    border-radius: 8px;
+    width: 500px; 
+    max-width: 90%; 
+    max-height: 80vh;
+    display: flex; 
+    flex-direction: column;
+    box-shadow: 0 10px 40px rgba(0,0,0,1);
+    transform: translateY(20px); 
+    transition: transform 0.2s;
+}
+#viewer-standings-modal.open .standings-content {
+    transform: translateY(0);
+}
+
+.standings-header {
+    background: #18181b; 
+    padding: 15px 20px;
+    display: flex; 
+    justify-content: space-between; 
+    align-items: center;
+    border-bottom: 1px solid #333;
+    border-radius: 8px 8px 0 0;
+}
+.standings-header h3 { margin: 0; color: #fff; font-size: 16px; }
+.close-std-btn { background: none; border: none; color: #aaa; font-size: 24px; cursor: pointer; }
+.close-std-btn:hover { color: #fff; }
+
+.standings-body {
+    padding: 0;
+    overflow-y: auto;
+    flex: 1;
+}
+
+.std-table {
+    width: 100%; 
+    border-collapse: collapse; 
+    font-size: 13px; 
+    color: #eee;
+}
+.std-table thead {
+    background: #2a2a2a; 
+    color: #aaa; 
+    font-size: 11px; 
+    text-transform: uppercase;
+}
+.std-table th { padding: 10px; text-align: left; font-weight: normal; }
+.std-table td { padding: 10px; border-bottom: 1px solid #333; }
+.std-table tr:last-child td { border-bottom: none; }
+
+/* 順位ごとの色分け */
+.rank-1 { color: #ffd700; font-weight: bold; }
+.rank-2 { color: #c0c0c0; font-weight: bold; }
+.rank-3 { color: #cd7f32; font-weight: bold; }
+
+/* =========================================
+   📋 PC用ホバーツールチップ (Match Hover Tooltip)
+========================================= */
+.match-hover-tooltip {
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 50%;
+    transform: translateX(-50%) scale(0.95);
+    background: rgba(20, 20, 24, 0.98);
+    border: 1px solid #9147ff;
+    border-radius: 8px;
+    padding: 10px 15px;
+    min-width: 200px;
+    max-width: 300px;
+    z-index: 1000;
+    text-align: center;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6), 0 0 10px rgba(145, 71, 255, 0.2);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.15s ease, transform 0.15s ease, visibility 0.15s;
+}
+
+/* ★ 下方向表示用クラス（JSで付与） */
+.match-hover-tooltip.tooltip-below {
+    bottom: auto !important;
+    top: calc(100% + 8px) !important;
+}
+
+/* ツールチップの矢印（デフォルト: 上表示 → 矢印は下向き） */
+.match-hover-tooltip::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    border: 6px solid transparent;
+    border-top-color: #9147ff;
+}
+
+/* ★ 下方向表示時: 矢印は上向き */
+.match-hover-tooltip.tooltip-below::after {
+    top: auto;
+    bottom: 100%;
+    border-top-color: transparent;
+    border-bottom-color: #9147ff;
+}
+
+/* PC（マウス操作）の場合のみホバーで表示 */
+@media (hover: hover) and (pointer: fine) {
+    .match-card:hover .match-hover-tooltip {
+        opacity: 1;
+        visibility: visible;
+        transform: translateX(-50%) scale(1);
+    }
+}
+
+/* スマホでは非表示（長押しポップアップで対応） */
+@media (pointer: coarse) {
+    .match-hover-tooltip {
+        display: none !important;
+    }
+}
+
+.tooltip-player {
+    font-size: 14px;
+    font-weight: bold;
+    color: #fff;
+    padding: 4px 0;
+    word-break: break-all;
+    line-height: 1.3;
+}
+.tooltip-player.winner {
+    color: #4caf50;
+}
+.tooltip-vs {
+    font-size: 11px;
+    color: #666;
+    padding: 2px 0;
+    letter-spacing: 2px;
+}
+.tooltip-info {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid #333;
+    font-size: 12px;
+    color: #bf94ff;
+    word-break: break-all;
+}
+
+/* =========================================
+   📋 スマホ用ポップアップ (Match Detail Popup)
+========================================= */
+#match-detail-popup {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%) scale(0.9);
+    background: rgba(24, 24, 27, 0.98);
+    border: 2px solid #9147ff;
+    border-radius: 12px;
+    padding: 20px 25px;
+    z-index: 15000;
+    min-width: 280px;
+    max-width: 90vw;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8), 0 0 20px rgba(145, 71, 255, 0.3);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s;
+}
+#match-detail-popup.open {
+    opacity: 1;
+    visibility: visible;
+    transform: translate(-50%, -50%) scale(1);
+}
+
+#match-detail-overlay {
+    position: fixed;
+    top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(0, 0, 0, 0.6);
+    z-index: 14999;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.2s ease, visibility 0.2s;
+}
+#match-detail-overlay.open {
+    opacity: 1;
+    visibility: visible;
+}
+
+.popup-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 15px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #333;
+}
+.popup-title {
+    font-size: 12px;
+    color: #9147ff;
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+.popup-close-btn {
+    background: none;
+    border: none;
+    color: #777;
+    font-size: 20px;
+    cursor: pointer;
+    padding: 0 5px;
+}
+.popup-close-btn:hover { color: #fff; }
+
+.popup-vs-container { text-align: center; margin-bottom: 15px; }
+.popup-player-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 8px 0;
+}
+.popup-player-name {
+    font-size: 18px;
+    font-weight: bold;
+    color: #fff;
+    word-break: break-all;
+    text-align: center;
+    line-height: 1.3;
+}
+.popup-player-name.winner {
+    color: #4caf50;
+    text-shadow: 0 0 8px rgba(76, 175, 80, 0.5);
+}
+.popup-score {
+    font-family: 'Roboto Mono', monospace;
+    font-size: 24px;
+    font-weight: bold;
+    background: #333;
+    padding: 4px 10px;
+    border-radius: 4px;
+    min-width: 40px;
+    text-align: center;
+}
+.popup-score.winner {
+    background: #4caf50;
+    color: #000;
+}
+.popup-vs-divider {
+    font-size: 14px;
+    color: #666;
+    padding: 5px 0;
+    letter-spacing: 3px;
+}
+
+.popup-info-section {
+    background: rgba(0, 0, 0, 0.3);
+    border-radius: 8px;
+    padding: 12px;
+    margin-top: 15px;
+}
+.popup-info-label {
+    font-size: 10px;
+    color: #888;
+    text-transform: uppercase;
+    margin-bottom: 5px;
+    letter-spacing: 1px;
+}
+.popup-info-value {
+    font-size: 14px;
+    color: #bf94ff;
+    font-weight: bold;
+    word-break: break-all;
+}
+.popup-info-value:empty::before {
+    content: "（未設定）";
+    color: #555;
+    font-weight: normal;
+}
+
+.popup-watch-btn {
+    display: block;
+    width: 100%;
+    margin-top: 15px;
+    padding: 12px;
+    background: linear-gradient(135deg, #9147ff, #772ce8);
+    border: none;
+    border-radius: 6px;
+    color: #fff;
+    font-size: 14px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.popup-watch-btn:hover {
+    background: linear-gradient(135deg, #a259ff, #8839ef);
+    transform: translateY(-2px);
+}
+.popup-watch-btn:disabled {
+    background: #333;
+    color: #666;
+    cursor: not-allowed;
+    transform: none;
+}
+
+/* =========================================
+   📋 対戦詳細ポップアップ (Match Detail Popup)
+========================================= */
+#match-detail-popup {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%) scale(0.9);
+    background: rgba(24, 24, 27, 0.98);
+    border: 2px solid #9147ff;
+    border-radius: 12px;
+    padding: 20px 25px;
+    z-index: 15000;
+    min-width: 280px;
+    max-width: 90vw;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8), 0 0 20px rgba(145, 71, 255, 0.3);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s;
+}
+#match-detail-popup.open {
+    opacity: 1;
+    visibility: visible;
+    transform: translate(-50%, -50%) scale(1);
+}
+
+/* ポップアップ背景オーバーレイ */
+#match-detail-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.6);
+    z-index: 14999;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.2s ease, visibility 0.2s;
+}
+#match-detail-overlay.open {
+    opacity: 1;
+    visibility: visible;
+}
+
+/* ポップアップヘッダー */
+.popup-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 15px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #333;
+}
+.popup-title {
+    font-size: 12px;
+    color: #9147ff;
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+.popup-close-btn {
+    background: none;
+    border: none;
+    color: #777;
+    font-size: 20px;
+    cursor: pointer;
+    padding: 0 5px;
+    transition: color 0.2s;
+}
+.popup-close-btn:hover {
+    color: #fff;
+}
+
+/* VS表示 */
+.popup-vs-container {
+    text-align: center;
+    margin-bottom: 15px;
+}
+.popup-player-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 8px 0;
+}
+.popup-player-name {
+    font-size: 18px;
+    font-weight: bold;
+    color: #fff;
+    word-break: break-all; /* 長い名前を折り返す */
+    text-align: center;
+    line-height: 1.3;
+}
+.popup-player-name.winner {
+    color: #4caf50;
+    text-shadow: 0 0 8px rgba(76, 175, 80, 0.5);
+}
+.popup-score {
+    font-family: 'Roboto Mono', monospace;
+    font-size: 24px;
+    font-weight: bold;
+    background: #333;
+    padding: 4px 10px;
+    border-radius: 4px;
+    min-width: 40px;
+    text-align: center;
+}
+.popup-score.winner {
+    background: #4caf50;
+    color: #000;
+}
+
+.popup-vs-divider {
+    font-size: 14px;
+    color: #666;
+    padding: 5px 0;
+    text-transform: uppercase;
+    letter-spacing: 3px;
+}
+
+/* MAP/Info セクション */
+.popup-info-section {
+    background: rgba(0, 0, 0, 0.3);
+    border-radius: 8px;
+    padding: 12px;
+    margin-top: 15px;
+}
+.popup-info-label {
+    font-size: 10px;
+    color: #888;
+    text-transform: uppercase;
+    margin-bottom: 5px;
+    letter-spacing: 1px;
+}
+.popup-info-value {
+    font-size: 14px;
+    color: #bf94ff;
+    font-weight: bold;
+    word-break: break-all;
+}
+.popup-info-value:empty::before {
+    content: "（未設定）";
+    color: #555;
+    font-weight: normal;
+}
+
+/* 視聴ボタン */
+.popup-watch-btn {
+    display: block;
+    width: 100%;
+    margin-top: 15px;
+    padding: 12px;
+    background: linear-gradient(135deg, #9147ff, #772ce8);
+    border: none;
+    border-radius: 6px;
+    color: #fff;
+    font-size: 14px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.popup-watch-btn:hover {
+    background: linear-gradient(135deg, #a259ff, #8839ef);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 15px rgba(145, 71, 255, 0.4);
+}
+.popup-watch-btn:disabled {
+    background: #333;
+    color: #666;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+}
+
+/* タップヒント（カード上） */
+.match-card .tap-hint {
+    position: absolute;
+    bottom: -20px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 9px;
+    color: #666;
+    white-space: nowrap;
+    opacity: 0;
+    transition: opacity 0.3s;
+    pointer-events: none;
+}
+.match-card:hover .tap-hint,
+.match-card:active .tap-hint {
+    opacity: 1;
+}
+
+.match-card .info-badge-container {
+    display: none;  /* ツールチップに情報があるのでカード上では非表示 */
+}
+
+/* ============================================ */
+/* ★ 表示ラウンド選択ボタン (bracket-tabs横)    */
+/* ============================================ */
+/* ============================================ */
+/* ★ ラウンド表示ウィジェット（nav-wrapper統合）*/
+/* ============================================ */
+.round-nav-widget {
+    position: absolute;
+    right: 60px;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+.rnw-arrow {
+    padding: 3px 8px;
+    background: #2a2a2d;
+    border: 1px solid #444;
+    border-radius: 3px;
+    font-size: 10px;
+    color: #bf94ff;
+    cursor: pointer;
+    transition: all 0.15s;
+    line-height: 1;
+}
+.rnw-arrow:hover:not(.disabled) {
+    background: rgba(145, 71, 255, 0.2);
+    border-color: #9147ff;
+}
+.rnw-arrow.disabled {
+    opacity: 0.3;
+    cursor: default;
+}
+.rnw-range {
+    font-size: 10px;
+    color: #888;
+    padding: 0 4px;
+    white-space: nowrap;
+}
+.rnw-range span {
+    color: #bf94ff;
+    font-weight: 700;
+}
+.rnw-range.all {
+    color: #666;
+    font-style: italic;
+}
+.rnw-change {
+    padding: 3px 10px;
+    background: transparent;
+    border: 1px solid #bf94ff;
+    border-radius: 4px;
+    font-size: 10px;
+    color: #bf94ff;
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+    margin-left: 4px;
+}
+.rnw-change:hover {
+    background: rgba(145, 71, 255, 0.15);
+}
+
+/* ============================================ */
+/* ★ ラウンドナビバー (廃止→ウィジェットに統合)  */
+/* ============================================ */
+/* 旧ナビバー互換用（残存要素の非表示） */
+.round-nav-bar { display: none !important; }
+
+/* (旧ナビバー矢印・範囲表示は廃止 → ウィジェットに統合) */
+
+/* ============================================ */
+/* ★ ラウンド選択モーダル                        */
+/* ============================================ */
+.round-select-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: rgba(0, 0, 0, 0.7);
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(2px);
+}
+.round-select-overlay.open {
+    display: flex;
+}
+
+.round-select-box {
+    background: #1e1e22;
+    border: 1px solid #9147ff;
+    border-radius: 12px;
+    padding: 24px;
+    min-width: 300px;
+    max-width: 400px;
+    box-shadow: 0 8px 40px rgba(0, 0, 0, 0.6), 0 0 20px rgba(145, 71, 255, 0.15);
+    animation: modalIn 0.2s ease;
+}
+@keyframes modalIn {
+    from { opacity: 0; transform: scale(0.95) translateY(-10px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.round-select-title {
+    font-size: 16px;
+    font-weight: 900;
+    color: #fff;
+    margin-bottom: 18px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.round-select-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+}
+.round-select-label {
+    font-size: 12px;
+    color: #aaa;
+    min-width: 50px;
+}
+.round-select-sel {
+    flex: 1;
+    padding: 8px 30px 8px 12px;
+    background: #2a2a2d;
+    border: 1px solid #444;
+    border-radius: 6px;
+    color: #fff;
+    font-size: 13px;
+    cursor: pointer;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 5l3 3 3-3' stroke='%23888' fill='none' stroke-width='1.5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+}
+.round-select-sel:focus {
+    border-color: #9147ff;
+    outline: none;
+}
+
+.round-select-preview {
+    margin-top: 12px;
+    padding: 10px;
+    background: #16161a;
+    border-radius: 6px;
+    font-size: 11px;
+    color: #888;
+    text-align: center;
+}
+.round-select-preview span {
+    color: #bf94ff;
+    font-weight: 700;
+}
+
+.round-select-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 18px;
+}
+.round-select-btn {
+    flex: 1;
+    padding: 10px;
+    border: none;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.round-select-btn.primary {
+    background: #9147ff;
+    color: #fff;
+}
+.round-select-btn.primary:hover {
+    background: #a66dff;
+}
+.round-select-btn.secondary {
+    background: #2a2a2d;
+    color: #aaa;
+    border: 1px solid #444;
+}
+.round-select-btn.secondary:hover {
+    background: #333;
+}
+.round-select-btn.reset {
+    background: transparent;
+    color: #ff6b6b;
+    border: 1px solid rgba(255, 107, 107, 0.25);
+    flex: 0.6;
+}
+.round-select-btn.reset:hover {
+    background: rgba(255, 107, 107, 0.1);
+}
+
+/* 1. アニメーション定義 */
+@keyframes neonSweep { 0% { left: -100%; } 100% { left: 100%; } }
+@keyframes fireWave { 0% { transform: scaleY(0.8); opacity: 0.6; } 100% { transform: scaleY(1.2); opacity: 1; } }
+@keyframes iceShimmer { 0% { transform: translateX(0) rotate(25deg); } 100% { transform: translateX(400%) rotate(25deg); } }
+@keyframes goldShine { 0% { left: -50%; } 100% { left: 150%; } }
+@keyframes cyberScan { 0% { top: 0; opacity: 1; } 50% { opacity: 0.5; } 100% { top: 100%; opacity: 1; } }
+
+/* 2. カードの基本設定修正 */
+/* テーマ適用時は、炎などのエフェクトが枠外に出るのを許可する */
+.match-card[class*="cell-theme-"] {
+    overflow: visible !important;
+    transform-style: preserve-3d;
+}
+
+/* 3. 各テーマの装飾 */
+
+/* 🟣 Neon (ネオン) */
+.match-card.cell-theme-neon {
+    background: linear-gradient(135deg, rgba(10, 10, 20, 0.95) 0%, rgba(26, 26, 46, 0.95) 100%) !important;
+    border: 1px solid #9147ff !important;
+    box-shadow: 0 0 10px rgba(145, 71, 255, 0.3), inset 0 0 20px rgba(145, 71, 255, 0.1) !important;
+}
+.match-card.cell-theme-neon::before {
+    content: ''; position: absolute; top: 0; left: -100%; width: 100%; height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(145, 71, 255, 0.2), transparent);
+    animation: neonSweep 3s infinite; 
+    pointer-events: none; z-index: 0;
+}
+.match-card.cell-theme-neon .p-name {
+    text-shadow: 0 0 8px rgba(191, 148, 255, 0.5);
+}
+.match-card.cell-theme-neon .p-row.winner .score-area {
+    background: #9147ff !important; color: #fff !important;
+    box-shadow: 0 0 10px #9147ff !important;
+}
+
+/* 🔥 Fire (炎) */
+.match-card.cell-theme-fire {
+    background: linear-gradient(180deg, rgba(26, 10, 10, 0.95) 0%, rgba(42, 26, 10, 0.95) 100%) !important;
+    border: 1px solid #ff6b35 !important;
+    box-shadow: 0 0 10px rgba(255, 107, 53, 0.3) !important;
+}
+.match-card.cell-theme-fire::before {
+    content: ''; position: absolute; bottom: -10px; left: 0; width: 100%; height: 40px;
+    background: linear-gradient(to top, rgba(255, 107, 53, 0.6), rgba(255, 193, 7, 0.3), transparent);
+    animation: fireWave 1.5s ease-in-out infinite alternate; 
+    pointer-events: none; z-index: 0;
+    filter: blur(2px);
+}
+.match-card.cell-theme-fire .p-row.winner .score-area, 
+.match-card.cell-theme-fire .p-row.winner .p-score {
+    background: linear-gradient(to top, #ff6b35, #ffc107) !important;
+    color: #000 !important;
+    box-shadow: 0 0 10px rgba(255, 107, 53, 0.8) !important;
+}
+
+/* ❄️ Ice (氷) */
+.match-card.cell-theme-ice {
+    background: linear-gradient(135deg, rgba(10, 26, 42, 0.95) 0%, rgba(26, 42, 58, 0.95) 100%) !important;
+    border: 1px solid #4fc3f7 !important;
+    box-shadow: 0 0 15px rgba(79, 195, 247, 0.2), inset 0 0 30px rgba(79, 195, 247, 0.05) !important;
+}
+.match-card.cell-theme-ice::after {
+    content: ''; position: absolute; top: -50%; left: -50%; width: 50%; height: 200%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.1), transparent);
+    animation: iceShimmer 4s infinite; 
+    pointer-events: none; z-index: 0;
+}
+.match-card.cell-theme-ice .p-row.winner .score-area,
+.match-card.cell-theme-ice .p-row.winner .p-score {
+    background: linear-gradient(to top, #4fc3f7, #e1f5fe) !important; 
+    color: #000 !important;
+    box-shadow: 0 0 10px #4fc3f7 !important;
+}
+
+/* 👑 Gold (ゴールド) */
+.match-card.cell-theme-gold {
+    background: linear-gradient(135deg, rgba(26, 26, 10, 0.95) 0%, rgba(42, 42, 26, 0.95) 100%) !important;
+    border: 2px solid #ffd700 !important;
+    box-shadow: 0 0 15px rgba(255, 215, 0, 0.2), inset 0 0 20px rgba(255, 215, 0, 0.05) !important;
+}
+.match-card.cell-theme-gold::before {
+    content: ''; position: absolute; top: 0; left: -100%; width: 50%; height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255, 215, 0, 0.15), transparent);
+    animation: goldShine 3s infinite; 
+    pointer-events: none; z-index: 0;
+}
+.match-card.cell-theme-gold .p-row.winner .score-area,
+.match-card.cell-theme-gold .p-row.winner .p-score {
+    background: linear-gradient(to top, #b8860b, #ffd700) !important; 
+    color: #000 !important;
+    box-shadow: 0 0 15px #ffd700 !important;
+}
+.match-card.cell-theme-gold .p-row.winner .p-name {
+    color: #ffd700 !important; font-weight: bold;
+    text-shadow: 0 0 5px rgba(255, 215, 0, 0.5);
+}
+
+/* 🤖 Cyber (サイバー) */
+.match-card.cell-theme-cyber {
+    background: linear-gradient(135deg, rgba(10, 10, 26, 0.98) 0%, rgba(26, 10, 42, 0.98) 100%) !important;
+    border: 1px solid #00ff88 !important;
+    box-shadow: 0 0 10px rgba(0, 255, 136, 0.3) !important;
+}
+.match-card.cell-theme-cyber::before {
+    content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0, 255, 136, 0.03) 2px, rgba(0, 255, 136, 0.03) 4px);
+    pointer-events: none; z-index: 0;
+}
+.match-card.cell-theme-cyber::after {
+    content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 2px;
+    background: linear-gradient(90deg, transparent, #00ff88, transparent);
+    animation: cyberScan 2s infinite; 
+    pointer-events: none; z-index: 0;
+}
+.match-card.cell-theme-cyber .p-row.winner .score-area,
+.match-card.cell-theme-cyber .p-row.winner .p-score {
+    background: #00ff88 !important; color: #000 !important;
+    box-shadow: 0 0 10px rgba(0, 255, 136, 0.8) !important;
+}
+.match-card.cell-theme-cyber .p-row.winner .p-name {
+    color: #00ff88 !important; 
+    text-shadow: 0 0 10px rgba(0, 255, 136, 0.5);
+}
+
+
+
+
+
+
+
+
+/* 点数エリアが押し潰されないように固定 */
+.p-score {
+    flex: 0 0 30px; /* 伸縮なし、基本30px */
+    width: 30px;
+}
+/* ============================================ */
+/* ★ プレイヤー検索パネル                       */
+/* ============================================ */
+
+.player-search-panel {
+    display: none;
+    flex-direction: column;
+    background: rgba(20, 20, 24, 0.98);
+    border-bottom: 1px solid #444;
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.3s ease;
+}
+.player-search-panel.open {
+    display: flex;
+    max-height: 400px;
+    overflow: visible;
+}
+
+/* Input row */
+.ps-input-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    border-bottom: 1px solid #333;
+    flex-shrink: 0;
+}
+.ps-input-box {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: #2a2a2d;
+    border: 1px solid #555;
+    border-radius: 6px;
+    padding: 6px 12px;
+    transition: border-color 0.2s;
+}
+.ps-input-box:focus-within {
+    border-color: #9147ff;
+    box-shadow: 0 0 6px rgba(145, 71, 255, 0.2);
+}
+.ps-input-box input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    color: #fff;
+    font-size: 13px;
+    outline: none;
+}
+.ps-input-box input::placeholder { color: #666; }
+.ps-hit-count { font-size: 11px; color: #888; white-space: nowrap; }
+.ps-close-btn {
+    background: none;
+    border: none;
+    color: #888;
+    font-size: 18px;
+    cursor: pointer;
+    padding: 4px 8px;
+}
+.ps-close-btn:hover { color: #fff; }
+
+/* Content area */
+.ps-content {
+    max-height: 300px;
+    overflow-y: auto;
+}
+.ps-content::-webkit-scrollbar { width: 4px; }
+.ps-content::-webkit-scrollbar-thumb { background: #444; border-radius: 2px; }
+
+/* ===== Step 1-2: Name Chips ===== */
+.ps-candidates {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 12px 16px;
+}
+.ps-name-chip {
+    padding: 5px 14px;
+    background: #2a2a2d;
+    border: 1px solid #444;
+    border-radius: 20px;
+    font-size: 11px;
+    color: #ccc;
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+}
+.ps-name-chip:hover {
+    background: rgba(145, 71, 255, 0.15);
+    border-color: #9147ff;
+    color: #fff;
+}
+
+/* ===== Step 3: Match header ===== */
+.ps-match-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    border-bottom: 1px solid #333;
+    flex-shrink: 0;
+}
+.ps-reset-btn {
+    margin-left: auto;
+    background: none;
+    border: 1px solid #555;
+    border-radius: 50%;
+    width: 26px;
+    height: 26px;
+    color: #888;
+    font-size: 13px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s;
+}
+.ps-reset-btn:hover {
+    color: #fff;
+    border-color: #ff6b6b;
+    background: rgba(255, 107, 107, 0.15);
+}
+.ps-selected-name {
+    font-size: 14px;
+    font-weight: 900;
+    color: #ffd700;
+}
+.ps-selected-label {
+    font-size: 11px;
+    color: #888;
+}
+
+/* ===== Step 3: Match list ===== */
+.ps-match-list {
+    padding: 4px 0;
+}
+.ps-result-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 16px;
+    transition: background 0.15s;
+    border-bottom: 1px solid #1a1a1d;
+}
+.ps-result-item:hover { background: rgba(145, 71, 255, 0.06); }
+.ps-result-item:last-child { border-bottom: none; }
+
+/* Mini card */
+.ps-result-card {
+    width: 180px;
+    min-width: 180px;
+    background: #1a1a1d;
+    border: 1px solid #ffd700;
+    border-radius: 5px;
+    overflow: hidden;
+    font-size: 10px;
+}
+.ps-rc-status {
+    height: 14px;
+    background: rgba(17, 17, 17, 0.9);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 6px;
+    font-size: 8px;
+    color: #555;
+    border-bottom: 1px solid #2a2a2d;
+}
+.ps-rc-status.has-stream { background: rgba(42, 42, 42, 0.9); color: #bf94ff; }
+.ps-rc-row {
+    display: flex;
+    align-items: center;
+    padding: 4px 6px;
+    border-bottom: 1px solid #2a2a2d;
+}
+.ps-rc-row:last-child { border-bottom: none; }
+.ps-rc-bar {
+    width: 3px;
+    height: 16px;
+    background: transparent;
+    margin-right: 4px;
+    flex-shrink: 0;
+}
+.ps-rc-bar.win { background: #00e676; }
+.ps-rc-name {
+    flex: 1;
+    color: #ccc;
+    font-size: 10px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.ps-rc-name.target { color: #ffd700; font-weight: 700; }
+.ps-rc-score {
+    width: 22px;
+    text-align: center;
+    font-family: monospace;
+    font-size: 10px;
+    color: #666;
+    font-weight: 700;
+    background: rgba(20, 20, 20, 0.8);
+    padding: 2px 0;
+    border-left: 1px solid #2a2a2d;
+}
+.ps-rc-score.win-score { color: #00e676; }
+
+/* Meta */
+.ps-result-meta {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.ps-round-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    background: #2a2a2d;
+    border-radius: 3px;
+    font-size: 10px;
+    color: #aaa;
+    width: fit-content;
+}
+.ps-round-badge.out-of-range {
+    background: rgba(255, 179, 71, 0.15);
+    color: #ffb74d;
+    border: 1px solid rgba(255, 179, 71, 0.3);
+}
+
+/* Action buttons */
+.ps-result-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex-shrink: 0;
+}
+.ps-btn-watch {
+    padding: 5px 12px;
+    background: rgba(145, 71, 255, 0.15);
+    border: 1px solid #9147ff;
+    border-radius: 4px;
+    color: #bf94ff;
+    font-size: 10px;
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+}
+.ps-btn-watch:hover { background: rgba(145, 71, 255, 0.3); color: #fff; }
+.ps-btn-watch.disabled {
+    opacity: 0.3;
+    cursor: default;
+    border-color: #444;
+    color: #666;
+    background: transparent;
+}
+.ps-btn-jump {
+    padding: 5px 12px;
+    background: #2a2a2d;
+    border: 1px solid #555;
+    border-radius: 4px;
+    color: #ccc;
+    font-size: 10px;
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+}
+.ps-btn-jump:hover { background: #444; color: #fff; border-color: #9147ff; }
+
+/* ===== Bracket highlights ===== */
+.match-card.search-highlighted {
+    border-color: #ffd700 !important;
+    box-shadow: 0 0 20px rgba(255, 215, 0, 0.4), inset 0 0 15px rgba(255, 215, 0, 0.08) !important;
+    z-index: 10;
+}
+.match-card.search-dimmed {
+    opacity: 0.2;
+}
+.p-name.search-target-name {
+    color: #ffd700 !important;
+    font-weight: 700 !important;
+}
+
+/* ============================================ */
+/* ★ セルテンプレート アニメーション keyframes   */
+/* ============================================ */
+
+/* テンプレート適用時のCSS変数による色制御 */
+.match-card[data-cell-template] {
+    position: relative;
+}
+/* デフォルト以外のテンプレート: 元の背景・枠線・仕切りを消す */
+.match-card[data-cell-template]:not([data-cell-template="default"]) {
+    background: transparent !important;
+    border: none !important;
+    backdrop-filter: none !important;
+    box-shadow: none !important;
+}
+/* テンプレート適用時のプレイヤー行の仕切り線も消す */
+.match-card[data-cell-template]:not([data-cell-template="default"]) .p-row {
+    border-bottom: none !important;
+}
+.match-card[data-cell-template]:not([data-cell-template="default"]) .p-row:first-child {
+    border-bottom: none !important;
+}
+.match-card[data-cell-template] .p-name { color: var(--tpl-text-color, #ccc); }
+.match-card[data-cell-template] .p-score { color: var(--tpl-score-color, #888); }
+.match-card[data-cell-template] .p-row.winner .p-name { color: var(--tpl-winner-text, #00e676); }
+.match-card[data-cell-template] .p-row.winner .p-score { color: var(--tpl-winner-score, #00e676); }
+.match-card[data-cell-template] .p-row .win-bar-active { background: var(--tpl-win-bar, #00e676); }
+.match-card[data-cell-template] .p-row:first-child { border-bottom-color: var(--tpl-divider, #2a2a2d); }
+
+/* ============================================
+   セルテンプレート アニメーション (sample4.html準拠)
+   ============================================ */
+
+/* --- 共通 --- */
+.cell-anim-layer { position:absolute; inset:0; pointer-events:none; overflow:visible; z-index:0; }
+.cell-tpl-anim { pointer-events:none; }
+
+/* テンプレートCSS変数によるテキスト色適用 */
+[data-cell-template] .p-name { color: var(--tpl-text-color, inherit) !important; }
+[data-cell-template] .p-score { color: var(--tpl-score-color, inherit) !important; }
+[data-cell-template] .p-row.winner .p-name { color: var(--tpl-winner-text, #00e676) !important; }
+[data-cell-template] .p-row.winner .p-score { color: var(--tpl-winner-score, #00e676) !important; }
+[data-cell-template] .p-row.winner .win-bar { background: var(--tpl-win-bar, #00e676) !important; }
+
+/* =============== 炎 =============== */
+@keyframes fb-main-pulse {
+    0%, 100% { transform: scaleX(1) scaleY(1); }
+    50% { transform: scaleX(1.04) scaleY(1.03); }
+}
+@keyframes fb-tip1 {
+    0%, 100% { transform: translateX(0) scaleY(1) rotate(0deg); }
+    33% { transform: translateX(8px) scaleY(1.15) rotate(3deg); }
+    66% { transform: translateX(-5px) scaleY(0.9) rotate(-2deg); }
+}
+@keyframes fb-tip2 {
+    0%, 100% { transform: translateY(0) scaleY(1) rotate(0deg); }
+    50% { transform: translateY(-12px) scaleY(1.2) rotate(-5deg); }
+}
+@keyframes fb-tip3 {
+    0%, 100% { transform: translateY(0) rotate(0deg); }
+    50% { transform: translateY(-15px) rotate(4deg); }
+}
+@keyframes fb-core-glow {
+    0%, 100% { opacity: 0.7; transform: scale(1); }
+    50% { opacity: 1; transform: scale(1.1); }
+}
+.flame-spark {
+    position: absolute; width: 3px; height: 3px; border-radius: 50%;
+    background: #ffdd44; box-shadow: 0 0 4px #ff8800;
+    animation: spark-fly linear infinite;
+    z-index: 5;
+}
+@keyframes spark-fly {
+    0% { opacity: 0; transform: translateY(0); }
+    20% { opacity: 1; }
+    100% { opacity: 0; transform: translateY(-50px) translateX(var(--sx, 10px)); }
+}
+
+/* =============== 桜 =============== */
+@keyframes sakura-spin { to { transform: rotate(360deg); } }
+.sakura-falling {
+    position: absolute; z-index: 6; pointer-events: none;
+    background: radial-gradient(ellipse at 30% 30%, #f8bbd0, #f48fb1);
+    border-radius: 50% 0 50% 50%;
+    opacity: 0;
+    animation: s-fall linear infinite;
+}
+@keyframes s-fall {
+    0% { transform: translateY(-30px) translateX(0) rotate(0deg) scale(0.8); opacity: 0; }
+    10% { opacity: 0.7; }
+    100% { transform: translateY(100px) translateX(40px) rotate(400deg) scale(0.3); opacity: 0; }
+}
+
+/* =============== 氷 =============== */
+@keyframes ice-rotate {
+    0%   { transform: translate(-50%, -50%) rotateX(-15deg) rotateY(0deg); }
+    100% { transform: translate(-50%, -50%) rotateX(-15deg) rotateY(360deg); }
+}
+@keyframes ice-twinkle2 {
+    0%, 100% { opacity: 0; transform: scale(0.5); }
+    50% { opacity: 1; transform: scale(1.5); }
+}
+
+/* =============== 雲 =============== */
+@keyframes cloud-float2 {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-5px); }
+}
+@keyframes cb-morph1 {
+    0%, 100% { border-radius: 50%; transform: scale(1); }
+    50% { border-radius: 45% 55% 50% 50%; transform: scale(1.05); }
+}
+@keyframes cb-morph2 {
+    0%, 100% { border-radius: 50%; transform: translate(0,0); }
+    50% { border-radius: 55% 45% 50% 50%; transform: translate(5px, -3px); }
+}
+@keyframes cb-morph3 {
+    0%, 100% { border-radius: 50%; transform: translate(0,0); }
+    50% { border-radius: 45% 55% 55% 45%; transform: translate(-4px, -4px); }
+}
+@keyframes cb-morph4 {
+    0%, 100% { border-radius: 50%; transform: scale(1) translate(0,0); }
+    50% { border-radius: 50% 50% 45% 55%; transform: scale(1.1) translate(3px, -5px); }
+}
+
+/* =============== 電撃 =============== */
+@keyframes elec-border-flash {
+    0%, 88%, 100% { stroke: rgba(255,235,59,0.4); filter: none; }
+    90% { stroke: rgba(255,235,59,1); filter: drop-shadow(0 0 8px rgba(255,235,59,0.5)); }
+    94% { stroke: rgba(255,235,59,0.3); }
+    96% { stroke: rgba(255,235,59,0.9); filter: drop-shadow(0 0 12px rgba(255,235,59,0.6)); }
+}
+@keyframes bolt-flash {
+    0%, 80%, 100% { opacity: 0; }
+    82% { opacity: 1; }
+    86% { opacity: 0.2; }
+    88% { opacity: 0.9; }
+    92% { opacity: 0; }
+}
+
+/* =============== ネオン =============== */
+@property --neon-a { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
+@keyframes neon-bg-rotate { to { --neon-a: 360deg; } }
+
+/* =============== ダーク =============== */
+@keyframes db-morph1 {
+    0%, 100% { border-radius: 50%; transform: scale(1); }
+    30% { border-radius: 45% 55% 60% 40%; transform: scale(1.03); }
+    70% { border-radius: 55% 45% 40% 60%; transform: scale(0.97); }
+}
+@keyframes db-morph2 {
+    0%, 100% { transform: translate(0,0) scale(1); }
+    50% { transform: translate(6px,-4px) scale(1.1); }
+}
+@keyframes db-morph3 {
+    0%, 100% { transform: translate(0,0); }
+    50% { transform: translate(-5px, 5px); }
+}
+@keyframes dark-eye-blink {
+    0%, 40%, 44%, 100% { opacity: 0.6; transform: scaleY(1); }
+    42% { opacity: 0; transform: scaleY(0.1); }
+}
+
+
+
+/* =========================================
+   💠 カスタム形状 (Shape Presets)
+========================================= */
+/* カプセル (完全な角丸) */
+body.shape-round .match-card {
+    border-radius: 37px !important;
+}
+body.shape-round .spoiler-layer-matchup {
+    border-radius: 37px !important; /* ネタバレ防止レイヤーも丸くする */
+}
+
+/* スラント (斜め切り) */
+body.shape-slanted .match-card {
+    clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+    border-radius: 0 !important;
+}
+
+/* ヘキサゴン (六角形) */
+body.shape-hexagon .match-card {
+    clip-path: polygon(10px 50%, 20px 0, calc(100% - 20px) 0, calc(100% - 10px) 50%, calc(100% - 20px) 100%, 20px 100%);
+    border-radius: 0 !important;
+}
+
+/* クラウド (擬似的なもこもこ角丸) */
+body.shape-cloud .match-card {
+    border-radius: 20px 10px 30px 10px / 10px 30px 10px 20px !important;
+}
+body.shape-cloud .spoiler-layer-matchup {
+    border-radius: 20px 10px 30px 10px / 10px 30px 10px 20px !important;
+}
+
+/* --- clip-path使用時の左枠線(Live/GF)の救済措置 --- */
+/* 斜めや六角形は左端が切り取られてborderが見えなくなるため、内側に線を描画し直す */
+body.shape-slanted .match-card.is-live::after,
+body.shape-hexagon .match-card.is-live::after {
+    content: ''; position: absolute; top:0; left:0; width: 4px; height: 100%; background: #ff0055; z-index: 10;
+}
+body.shape-slanted .match-card.grand-final-card::after,
+body.shape-hexagon .match-card.grand-final-card::after {
+    content: ''; position: absolute; top:0; left:0; width: 4px; height: 100%; background: #ff2a2a; z-index: 10;
+}
+/* --- 炎v2 blob animations --- */
+@keyframes fb-main {
+    0%, 100% { transform: scaleX(1) scaleY(1); }
+    50% { transform: scaleX(1.04) scaleY(1.03); }
+}
+@keyframes fb-tip1 {
+    0%, 100% { transform: translateX(0) scaleY(1) rotate(0deg); }
+    33% { transform: translateX(8px) scaleY(1.15) rotate(3deg); }
+    66% { transform: translateX(-5px) scaleY(0.9) rotate(-2deg); }
+}
+@keyframes fb-tip2 {
+    0%, 100% { transform: translateY(0) scaleY(1); }
+    50% { transform: translateY(-12px) scaleY(1.2); }
+}
+@keyframes fb-tip3 {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-15px); }
+}
+
+/* --- 桜v2 spin --- */
+@keyframes sakura-spin { to { transform: rotate(360deg); } }
+
+/* --- 氷v2 3d glow --- */
+@keyframes ice-3d-glow {
+    0%   { box-shadow: 0 0 20px var(--tpl-accent, #64b5f6)22, inset 0 0 15px var(--tpl-accent, #64b5f6)08; }
+    50%  { box-shadow: 0 0 30px var(--tpl-accent, #64b5f6)33, inset 0 0 20px var(--tpl-accent, #64b5f6)0f; }
+    100% { box-shadow: 0 0 20px var(--tpl-accent, #64b5f6)22, inset 0 0 15px var(--tpl-accent, #64b5f6)08; }
+}
+
+/* --- 雲v2 blob morph --- */
+@keyframes cb-morph1 {
+    0%, 100% { border-radius: 50%; transform: scale(1); }
+    50% { border-radius: 45% 55% 50% 50%; transform: scale(1.05); }
+}
+@keyframes cb-morph2 {
+    0%, 100% { border-radius: 50%; transform: translate(0,0); }
+    50% { border-radius: 55% 45% 50% 50%; transform: translate(5px, -3px); }
+}
+@keyframes cb-morph3 {
+    0%, 100% { border-radius: 50%; transform: translate(0,0); }
+    50% { border-radius: 45% 55% 55% 45%; transform: translate(-4px, -4px); }
+}
+@keyframes cb-morph4 {
+    0%, 100% { border-radius: 50%; transform: scale(1); }
+    50% { border-radius: 50% 50% 45% 55%; transform: scale(1.1) translate(3px, -5px); }
+}
+@keyframes cloud-float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-4px); }
+}
+
+/* =========================================================
+   フレームレスモード — body.frame-none
+   既定の枠あり .match-card から枠線・背景・仕切りを除去し、
+   テキストのみが浮遊する表現にする。背景動画上でも読めるよう
+   名前・スコアに強めの黒シャドウを付与。LIVE / GRAND FINAL /
+   テンプレ適用時の派手な演出はそのまま残る (枠だけ消える)。
+   ========================================================= */
+body.frame-none .match-card {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+}
+body.frame-none .match-card:hover {
+    transform: none;
+    border: none !important;
+    box-shadow: none !important;
+}
+body.frame-none .match-card .stream-status {
+    background: transparent !important;
+    border: none !important;
+    color: rgba(255,255,255,.7);
+    text-shadow: 0 0 4px rgba(0,0,0,.95), 0 1px 2px rgba(0,0,0,.85);
+}
+body.frame-none .match-card .p-row {
+    border-bottom: none !important;
+}
+body.frame-none .match-card .p-name {
+    color: #fff;
+    text-shadow:
+      0 0 3px rgba(0,0,0,.95),
+      0 1px 2px rgba(0,0,0,.9),
+      0 2px 6px rgba(0,0,0,.7);
+}
+body.frame-none .match-card .p-row.winner .p-name {
+    text-shadow:
+      0 0 3px rgba(0,0,0,.95),
+      0 1px 2px rgba(0,0,0,.9),
+      0 0 14px rgba(0,230,118,.55);
+}
+body.frame-none .match-card .p-score {
+    background: transparent !important;
+    border-left: none !important;
+    text-shadow:
+      0 0 3px rgba(0,0,0,.98),
+      0 1px 2px rgba(0,0,0,.9);
+}
+body.frame-none .match-card .win-bar {
+    /* 勝者バーは残す: 視認性の根拠なので */
+    border-radius: 2px;
+    box-shadow: 0 0 6px currentColor;
+}
+body.frame-none .match-card.live-now {
+    border: none !important;
+    box-shadow: none !important;
+    /* LIVE は live-badge と live-pulse アニメで主張させる */
+}
+body.frame-none .match-card.live-now::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+    border-radius: 10px;
+    box-shadow: 0 0 0 2px rgba(255,0,85,.65), 0 0 22px rgba(255,0,85,.55);
+    pointer-events: none;
+    animation: live-pulse 2s infinite;
+    z-index: -1;
+}
+body.frame-none .match-card.grand-final-card {
+    border-left: none !important;
+    background: linear-gradient(90deg, rgba(255,42,42,.18) 0%, transparent 60%) !important;
+    box-shadow: 0 0 24px rgba(255,42,42,.35) !important;
+    border-radius: 4px;
+}
+
+/* =========================================================
+   セル個別の枠線オーバーライド (右クリックメニューから設定)
+   .frame-cell-bordered → 全体が枠なしでもこのセルだけ枠あり
+   .frame-cell-none     → 全体が枠ありでもこのセルだけ枠なし
+   ========================================================= */
+
+/* 強制: 枠あり */
+.match-card.frame-cell-bordered {
+    background: linear-gradient(180deg, rgba(34,34,40,0.92) 0%, rgba(22,22,28,0.92) 100%) !important;
+    border: 1px solid rgba(150,150,170,0.32) !important;
+    border-radius: 8px !important;
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,0.06),
+      inset 0 -1px 0 rgba(0,0,0,0.4),
+      0 4px 14px rgba(0,0,0,0.42),
+      0 0 0 1px rgba(0,0,0,0.28) !important;
+    backdrop-filter: blur(8px) saturate(1.2) !important;
+}
+.match-card.frame-cell-bordered .p-row { border-bottom: 1px solid #2a2a2a; }
+.match-card.frame-cell-bordered .p-row:last-child { border-bottom: none; }
+.match-card.frame-cell-bordered .p-score { background: rgba(20,20,20,.8); border-left: 1px solid #2a2a2a; }
+.match-card.frame-cell-bordered .stream-status { background: rgba(17,17,17,.9); border-bottom: 1px solid #2a2a2a; }
+.match-card.frame-cell-bordered .p-name,
+.match-card.frame-cell-bordered .p-score,
+.match-card.frame-cell-bordered .stream-status { text-shadow: none; }
+
+/* 強制: 枠なし */
+.match-card.frame-cell-none {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+}
+.match-card.frame-cell-none .stream-status {
+    background: transparent !important;
+    border: none !important;
+    color: rgba(255,255,255,.7);
+    text-shadow: 0 0 4px rgba(0,0,0,.95), 0 1px 2px rgba(0,0,0,.85);
+}
+.match-card.frame-cell-none .p-row { border-bottom: none !important; }
+.match-card.frame-cell-none .p-name {
+    color: #fff;
+    text-shadow: 0 0 3px rgba(0,0,0,.95), 0 1px 2px rgba(0,0,0,.9), 0 2px 6px rgba(0,0,0,.7);
+}
+.match-card.frame-cell-none .p-row.winner .p-name {
+    text-shadow: 0 0 3px rgba(0,0,0,.95), 0 1px 2px rgba(0,0,0,.9), 0 0 14px rgba(0,230,118,.55);
+}
+.match-card.frame-cell-none .p-score {
+    background: transparent !important;
+    border-left: none !important;
+    text-shadow: 0 0 3px rgba(0,0,0,.98), 0 1px 2px rgba(0,0,0,.9);
+}
+.match-card.frame-cell-none.live-now {
+    border: none !important;
+    box-shadow: none !important;
+}
+.match-card.frame-cell-none.live-now::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+    border-radius: 10px;
+    box-shadow: 0 0 0 2px rgba(255,0,85,.65), 0 0 22px rgba(255,0,85,.55);
+    pointer-events: none;
+    animation: live-pulse 2s infinite;
+    z-index: -1;
+}
+
+/* =========================================================
+   新 7 派手テンプレ用キーフレーム (heavy)
+   ========================================================= */
+@keyframes rv-bf-fly {
+    0%   { transform: translate(0,0) rotate(-4deg); }
+    25%  { transform: translate(20px,-15px) rotate(12deg); }
+    50%  { transform: translate(40px,5px) rotate(-8deg); }
+    75%  { transform: translate(20px,18px) rotate(6deg); }
+    100% { transform: translate(0,0) rotate(-4deg); }
+}
+@keyframes rv-bf-flap {
+    0%, 100% { transform: scaleX(1); }
+    50%      { transform: scaleX(.35); }
+}
+@keyframes rv-vc-rise {
+    0%   { transform: translate(0,0) scale(.6); opacity: 0; }
+    20%  { opacity: 1; }
+    100% { transform: translate(var(--rv-dx,30px),-220px) scale(1.2); opacity: 0; }
+}
+@keyframes rv-vc-crack {
+    0%   { filter: brightness(.6); }
+    100% { filter: brightness(1.6); }
+}
+@keyframes rv-vc-lake {
+    0%   { filter: blur(3px) brightness(.85); }
+    100% { filter: blur(5px) brightness(1.4); }
+}
+@keyframes rv-au-drift {
+    0%   { transform: translate(-10px,0) rotate(-3deg); opacity: .55; }
+    100% { transform: translate(10px,5px) rotate(3deg); opacity: .9; }
+}
+@keyframes rv-au-band {
+    0%   { transform: translateX(-30px) skewX(-8deg); opacity: .35; }
+    100% { transform: translateX(30px) skewX(8deg); opacity: .8; }
+}
+@keyframes rv-lt-strobe {
+    0%, 100% { background: transparent; }
+    4%   { background: rgba(255,255,255,.5); }
+    8%   { background: transparent; }
+    14%  { background: rgba(0,210,255,.4); }
+    18%  { background: transparent; }
+    50%  { background: rgba(255,255,255,.3); }
+    52%  { background: transparent; }
+}
+@keyframes rv-lt-bolt {
+    0%, 100% { opacity: 0; }
+    4%       { opacity: 1; }
+    10%      { opacity: 0; }
+    52%      { opacity: 1; }
+    58%      { opacity: 0; }
+}
+@keyframes rv-gx-twinkle {
+    0%, 100% { opacity: .2; transform: scale(.6); }
+    50%      { opacity: 1; transform: scale(1.4); }
+}
+@keyframes rv-gx-shoot {
+    0%   { transform: translate(0,0) rotate(18deg); opacity: 0; }
+    10%  { opacity: 1; }
+    50%  { opacity: 1; }
+    100% { transform: translate(380px,120px) rotate(18deg); opacity: 0; }
+}
+@keyframes rv-sm-ink {
+    0%   { transform: scale(1); }
+    100% { transform: scale(1.05) translate(4px,-2px); }
+}
+@keyframes rv-sm-seal {
+    0%, 100% { box-shadow: 0 0 0 1.5px #fff inset, 0 0 14px rgba(255,40,40,.6); }
+    50%      { box-shadow: 0 0 0 1.5px #fff inset, 0 0 22px rgba(255,40,40,.95); }
+}
+@keyframes rv-pr-spin {
+    to { transform: rotate(360deg); }
+}
+
+/* =========================================================
+   Motion テーマ群 キーフレーム (heavy)
+   ========================================================= */
+@keyframes rv-shink-pass { 0% { transform: translateX(0); } 100% { transform: translateX(-260%); } }
+@keyframes rv-shink-boom {
+    0%, 80%, 100% { background-position: 120% 0; opacity: 0; }
+    85% { opacity: 1; }
+    92% { background-position: -120% 0; opacity: 1; }
+    95% { opacity: 0; }
+}
+@keyframes rv-lane {
+    0% { transform: translateX(120%) scaleX(.6); opacity: .2; }
+    20% { opacity: 1; }
+    100% { transform: translateX(-220%) scaleX(1.4); opacity: 0; }
+}
+@keyframes rv-tunnel-zoom {
+    0% { transform: translate(-50%,-50%) scale(.05); opacity: 0; }
+    20% { opacity: 1; }
+    100% { transform: translate(-50%,-50%) scale(8); opacity: 0; }
+}
+@keyframes rv-rain-fall {
+    0% { transform: translate(0,-30%); }
+    100% { transform: translate(-12px,140%); }
+}
+@keyframes rv-subway-pass { 0% { left: 100%; } 100% { left: -30%; } }
+@keyframes rv-warp {
+    0% { transform: translate(-50%,0) rotate(var(--rv-r,0deg)) scaleY(.1); opacity: 0; }
+    20% { opacity: 1; }
+    100% { transform: translate(-50%,0) rotate(var(--rv-r,0deg)) scaleY(6) translateY(-50px); opacity: 0; }
+}
+@keyframes rv-stripe-flow { from { background-position: 0 0; } to { background-position: -80px 0; } }
+@keyframes rv-maglev-flow {
+    0% { transform: translateX(-100%) scaleX(.6); opacity: 0; }
+    20% { opacity: 1; }
+    100% { transform: translateX(100%) scaleX(1.2); opacity: 0; }
+}
+@keyframes rv-maglev-hover {
+    0% { transform: translate(-50%,-52%); }
+    100% { transform: translate(-50%,-48%); }
+}
+@keyframes rv-sign-rise {
+    0% { transform: translateY(120%); opacity: 0; }
+    20% { opacity: 1; }
+    100% { transform: translateY(-220%); opacity: 0; }
+}
+@keyframes rv-scan { 0% { top: -20px; } 100% { top: 120%; } }
+
+/* --- ダークv2 目の瞬き --- */
+@keyframes dark-eye-blink {
+    0%, 40%, 44%, 100% { opacity: 0.6; transform: scaleY(1); }
+    42% { opacity: 0; transform: scaleY(0.1); }
+}
