@@ -3881,3 +3881,140 @@ body.frame-none .match-card.grand-final-card {
     0%, 40%, 44%, 100% { opacity: 0.6; transform: scaleY(1); }
     42% { opacity: 0; transform: scaleY(0.1); }
 }
+
+/* =========================================
+   🎮 ひまつぶしミニゲーム (2048)
+========================================= */
+#minigame-panel {
+    position: fixed;
+    right: 16px; bottom: 70px;
+    width: 280px;
+    max-width: calc(100vw - 24px);
+    background: #1f1f23;
+    border: 1px solid #444;
+    border-radius: 8px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+    z-index: 1500; /* モーダル(2000番台)より下、コンテンツより上 */
+    display: none;
+    user-select: none;
+    -webkit-user-select: none;
+}
+#minigame-panel.open { display: block; }
+
+/* OBSモード(配信キャプチャ)中は映り込まないように隠す */
+body.obs-green #minigame-panel,
+body.obs-transparent #minigame-panel { display: none !important; }
+
+.mg-header {
+    background: #18181b;
+    padding: 8px 12px;
+    display: flex; justify-content: space-between; align-items: center;
+    border-bottom: 1px solid #333;
+    border-radius: 8px 8px 0 0;
+    cursor: grab; /* ドラッグで移動できる */
+}
+.mg-title { font-size: 13px; font-weight: bold; color: #bf94ff; letter-spacing: 1px; }
+.mg-header-btns { display: flex; gap: 4px; }
+.mg-icon-btn {
+    background: none; border: none;
+    color: #aaa; font-size: 16px; line-height: 1;
+    width: 24px; height: 24px;
+    border-radius: 4px; cursor: pointer;
+    transition: 0.15s;
+}
+.mg-icon-btn:hover { background: #333; color: #fff; }
+
+.mg-score-row {
+    display: flex; gap: 8px;
+    padding: 10px 12px 0 12px;
+}
+.mg-score-box {
+    flex: 1;
+    background: #18181b;
+    border: 1px solid #333;
+    border-radius: 6px;
+    padding: 4px 8px;
+    display: flex; flex-direction: column; align-items: center;
+}
+.mg-score-label { font-size: 9px; color: #777; letter-spacing: 1px; }
+.mg-score-val { font-size: 16px; font-weight: 900; color: #fff; }
+
+.mg-board {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    padding: 12px;
+    touch-action: none; /* スワイプ操作用にスクロールを止める */
+}
+.mg-cell {
+    aspect-ratio: 1 / 1;
+    border-radius: 6px;
+    background: #2a2a2e;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 900;
+    font-size: 20px;
+    color: #fff;
+    transition: background 0.1s;
+}
+
+/* タイル色: 小さい数字はグレー → Twitchパープル → 高数字は熱色系 */
+.mg-v2    { background: #3a3a40; }
+.mg-v4    { background: #4a4a55; }
+.mg-v8    { background: #6441a5; }
+.mg-v16   { background: #9147ff; }
+.mg-v32   { background: #bf94ff; color: #1f1f23; }
+.mg-v64   { background: #448aff; }
+.mg-v128  { background: #00b8d4; font-size: 17px; }
+.mg-v256  { background: #00e676; color: #1f1f23; font-size: 17px; }
+.mg-v512  { background: #ffd740; color: #1f1f23; font-size: 17px; }
+.mg-v1024 { background: #ff9100; font-size: 14px; }
+.mg-v2048 { background: #ff2a2a; font-size: 14px; box-shadow: 0 0 12px rgba(255,42,42,0.7); }
+.mg-vbig  { background: #e91916; font-size: 14px; box-shadow: 0 0 12px rgba(233,25,22,0.8); }
+
+/* 出現 / マージ アニメーション */
+@keyframes mg-pop { from { transform: scale(0.4); opacity: 0.5; } to { transform: scale(1); opacity: 1; } }
+.mg-cell.pop { animation: mg-pop 0.15s ease; }
+@keyframes mg-merge { 0% { transform: scale(1); } 50% { transform: scale(1.18); } 100% { transform: scale(1); } }
+.mg-cell.merge { animation: mg-merge 0.18s ease; }
+
+/* ゲームオーバーオーバーレイ */
+.mg-over {
+    position: absolute;
+    top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(14, 14, 16, 0.82);
+    border-radius: 6px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 12px;
+    animation: mg-pop 0.2s ease;
+}
+.mg-over-text { font-size: 20px; font-weight: 900; color: #ff2a2a; letter-spacing: 2px; }
+.mg-retry-btn {
+    background: #2a2a2a; color: #ccc;
+    border: 1px solid #9147ff;
+    padding: 6px 16px; font-size: 12px;
+    border-radius: 4px; cursor: pointer;
+    transition: 0.2s;
+}
+.mg-retry-btn:hover { background: #444; color: #fff; }
+
+.mg-hint {
+    text-align: center;
+    font-size: 10px; color: #777;
+    padding: 0 12px 10px 12px;
+}
+
+/* 2048達成トースト */
+#mg-toast {
+    position: absolute;
+    top: -36px; left: 50%;
+    transform: translateX(-50%) translateY(6px);
+    background: linear-gradient(135deg, #9147ff, #bf94ff);
+    color: #fff; font-size: 12px; font-weight: bold;
+    padding: 6px 14px; border-radius: 14px;
+    box-shadow: 0 4px 10px rgba(145,71,255,0.5);
+    white-space: nowrap;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+}
+#mg-toast.visible { opacity: 1; transform: translateX(-50%) translateY(0); }

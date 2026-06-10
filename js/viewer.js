@@ -2,6 +2,7 @@ import { onSnapshot, doc } from "https://www.gstatic.com/firebasejs/9.22.0/fireb
 import { db } from "./config.js";
 import { initTourneyData } from "./view_tourney.js";
 import { initBRData } from "./view_br.js";
+import "./minigame.js"; // 🎮 ひまつぶしミニゲーム (window.toggleMiniGame を提供)
 
 let twitchPlayer = null;
 let currentMode = 'tourney';
